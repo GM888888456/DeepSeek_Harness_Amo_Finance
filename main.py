@@ -1087,11 +1087,13 @@ class AmoFinancePlugin(Star):
     async def _tick_loop(self) -> None:
         # 先等 20 秒：终端在 on_astrbot_loaded 里推人格月薪，别抢在它前面按城市平均发一遍
         await asyncio.sleep(20)
-        try:
-            await asyncio.to_thread(self._seed_invest_once)
-        except Exception as exc:
-            logger.warning("[amo_fin] 首次建仓失败: %s" % exc)
         while True:
+            try:
+                # 首次行情源可能暂时不可用；未建仓时按退避间隔重试。
+                # 也允许用户运行中重新打开 invest_enable 后自动补做首次建仓。
+                await asyncio.to_thread(self._seed_invest_once)
+            except Exception as exc:
+                logger.warning("[amo_fin] 建仓检查失败: %s" % exc)
             try:
                 await asyncio.to_thread(self.tick)
             except Exception as exc:
@@ -1771,17 +1773,24 @@ class AmoFinancePlugin(Star):
         return {"closed": closed}
 
     def _seed_invest_once(self) -> None:
-        """第一次装好：让她真的「有股票」，不是只有个空账户。
+        """首次建仓检查：行情暂时不可用时，后台退避重试，不把一次失败当永久失败。
 
-        激进模式下不再只买一手：最多挑 3 只各买一手，受单只上限和现金约束。
-        用户不用替她买；她自己开户、自己下单。
+        激进模式下最多挑 3 只各买一手，仍受单只上限和现金约束。
         """
+        if not self._bool("invest_enable", True):
+            return
         if self._state.get("invest_seeded"):
             return
         if self._positions():
             self._state["invest_seeded"] = True
             self._save()
             return
+        # QuoteBoard/行情源偶发失败不应让她永久空仓；最多每 30 分钟重试一次。
+        now_mono = time.monotonic()
+        last_attempt = float(getattr(self, "_invest_seed_attempt_mono", 0.0) or 0.0)
+        if now_mono - last_attempt < 1800:
+            return
+        self._invest_seed_attempt_mono = now_mono
         bought = 0
         target = min(3, self._max_positions())
         for code in self._watchlist():
