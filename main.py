@@ -1556,8 +1556,6 @@ class AmoFinancePlugin(Star):
         proceeds_cny = round(float(check["proceeds"]) * rate, 2)
         debt = round(float(self._state.get("margin_debt") or 0), 2)
         repay = round(min(debt, proceeds_cny), 2)
-        if repay > 0:
-            self._state["margin_debt"] = round(debt - repay, 2)
         net = round(proceeds_cny - repay, 2)
         if net > 0:
             result = self._ledger.apply(
@@ -1565,9 +1563,12 @@ class AmoFinancePlugin(Star):
                 reason="卖出 %s %d 股" % (pos.get("name") or code, int(qty)),
             )
             if not result.get("ok"):
+                # 入账失败时不能先减少保证金债务，否则会凭空抹掉负债。
                 return result
         else:
             result = {"ok": True, "balance": round(self._ledger.balance, 2)}
+        if repay > 0:
+            self._state["margin_debt"] = round(debt - repay, 2)
         qty = int(qty)
         avg_cost = float(pos.get("cost") or 0) / holding if holding else 0.0
         pos["qty"] = holding - qty
@@ -1753,23 +1754,31 @@ class AmoFinancePlugin(Star):
         if debt > 0:
             summary = self.invest_summary(refresh=True)
             equity = float(summary.get("equity") or 0)
-            # 维持保证金率：权益 ÷ 持仓市值。低于 5% 才强平。
-            # 旧算法是「权益 ≤ 借款×30%」，在 10 倍杠杆下买入那一刻就不达标
-            # （借 51 万、权益 5.7 万 → 立刻爆仓），杠杆等于没法用。
-            # 现在按维持保证金率算：10 倍杠杆时标的跌约 5% 触及（真实券商的量级），
-            # 涨的时候杠杆照样放大收益，紧迫感来自「真会被平」而不是「一买就平」。
+            # 维持保证金率随杠杆调整：100 倍杠杆的初始权益率约 1%，
+            # 不能仍用固定 5% 门槛，否则一建仓就会被立即强平。
             market_value = float(summary.get("total_value") or 0)
             ratio = (equity / market_value) if market_value > 0 else 0.0
-            if market_value > 0 and ratio <= 0.05:
+            leverage = max(1.0, float(self._leverage()))
+            maintenance_ratio = max(0.001, min(0.05, 0.5 / leverage))
+            if market_value > 0 and ratio <= maintenance_ratio:
                 for code in list(self._positions().keys()):
-                    self.invest_sell(code, all_out=True)
-                self._state["margin_debt"] = 0.0
+                    result = self.invest_sell(code, all_out=True)
+                    if result.get("ok"):
+                        closed.append(result)
+                remaining_positions = self._positions()
+                remaining_debt = round(float(self._state.get("margin_debt") or 0), 2)
+                liquidated = not remaining_positions and remaining_debt <= 0.01
                 self._log({"kind": "margin_call", "amount": equity,
-                           "reason": "杠杆爆仓：维持保证金率只剩 %.1f%%（权益 %.0f，借款 %.0f）"
-                                     % (ratio * 100.0, equity, debt),
+                           "reason": "杠杆强平：维持保证金率 %.2f%%，门槛 %.2f%%；剩余持仓 %d，剩余借款 %.2f"
+                                     % (ratio * 100.0, maintenance_ratio * 100.0,
+                                        len(remaining_positions), remaining_debt),
                            "balance": self._ledger.balance})
+                # 行情源故障或卖出入账失败时，保留未平仓头寸和剩余负债，后续周期继续检查。
+                # 即使仓位清空，未偿借款也不能被直接归零。
                 self._save()
-                closed.append({"ok": True, "margin_call": True})
+                closed.append({"ok": liquidated, "margin_call": True,
+                               "remaining_positions": len(remaining_positions),
+                               "remaining_debt": remaining_debt})
         return {"closed": closed}
 
     def _seed_invest_once(self) -> None:
