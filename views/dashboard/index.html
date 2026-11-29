@@ -74,6 +74,16 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
 @media(orientation:landscape) and (max-height:620px){.layout{grid-template-columns:minmax(0,1.4fr) minmax(190px,.7fr)}.side{display:block}}
 @media(min-width:1200px){.layout{grid-template-columns:minmax(0,1fr) 260px}}
 </style>
+<style id="amo-v2-nav">
+.module-nav{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:0!important;overflow:hidden!important}
+.module-nav .tab{min-width:0!important;white-space:nowrap!important}
+.crumbs{display:flex;align-items:center;gap:4px;min-height:18px;margin:0 0 6px;padding:0 2px;overflow:hidden}
+.crumbs .crumb{min-width:0;border:0;background:transparent;color:#839187;font:inherit;font-size:7px;padding:2px 4px;border-radius:2px}
+.crumbs .crumb:before{content:"/";color:#3b5544;margin-right:4px}
+.crumbs .crumb:first-child:before{content:"";margin:0}
+.crumbs .crumb.current{color:#58d68b;background:#12271a}
+@media(max-width:650px){.module-nav .tab{font-size:7px!important;padding:4px 1px!important}.crumbs{min-height:16px}}
+</style>
 </head>
 <body>
 <div class="wrap app">
@@ -81,7 +91,8 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
     <div class="brand"><span class="dot"></span> 中国邮政储蓄银行</div>
     <div class="clock" id="clock">--</div>
   </header>
-  <nav class="tabs" id="flow"></nav>
+  <nav class="tabs module-nav" id="module-nav" aria-label="模块导航"></nav>
+  <nav class="crumbs" id="flow" aria-label="当前位置"></nav>
   <div class="sub" id="tip" style="color:var(--pink2)"></div>
   <div class="layout"><main class="main">
   <div id="stage"></div>
@@ -127,10 +138,19 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
   function yuan(n) { var v = Number(n || 0); return "¥" + (Math.round(v * 100) / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function I(id) { var s = (DATA && DATA.items || {})[id]; return s || []; }
 
+  var moduleTabs = [["home","总览"],["depts","总行"],["corp","对公"],["credit","信贷"],["me","个人"],["stocks","股票"],["risk","风控"]].map(function(x){return {s:x[0],t:x[1]};});
+  var activeModule = "home";
   function paint() {
+    var top = el("module-nav"); clear(top);
+    moduleTabs.forEach(function (item) {
+      var b = h("button", "tab" + (activeModule === item.s ? " on" : ""), item.t);
+      b.type = "button"; b.addEventListener("click", function () {
+        activeModule = item.s; nav = [{s:item.s,c:{},t:item.t}]; cur = 0; render();
+      }); top.appendChild(b);
+    });
     var f = el("flow"); clear(f);
     nav.slice(0, cur + 1).forEach(function (n, i) {
-      var b = h("button", "tab" + (i === cur ? " on" : ""), n.t || "—");
+      var b = h("button", "crumb" + (i === cur ? " current" : ""), n.t || "—");
       b.type = "button";
       b.addEventListener("click", function () { if (i < cur) { cur = i; render(); } });
       f.appendChild(b);
