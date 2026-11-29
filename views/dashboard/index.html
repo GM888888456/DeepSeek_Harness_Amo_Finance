@@ -30,16 +30,66 @@
       border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); }
   </style>
 <style id="amo-v2-extra">.amo-state{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:7px}.amo-state .cell{border:1px solid var(--line);padding:6px 7px;background:#070b09;min-width:0}.amo-state .k{font-size:7px;color:var(--muted)}.amo-state .v{font-size:9px;color:var(--text);margin-top:2px;overflow-wrap:anywhere}.amo-state .wide{grid-column:1/-1}.amo-expression{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.amo-expression span{border:1px solid var(--line);padding:2px 5px;font-size:7px;color:var(--muted)}@media(max-width:520px){.amo-state{grid-template-columns:1fr 1fr}}</style><!-- Amo Terminal v2 中文界面层 -->
+
+<style id="amo-v2-structure">
+:root{color-scheme:dark;--bg1:#0b0f0d;--bg2:#0b0f0d;--card:#101613;--line:#29382e;--text:#dce7df;--muted:#839187;--pink:#58d68b;--pink2:#2fb96a;--ok:#58d68b;--hover:#19231c;--track:#080d0a}
+html,body{background:#0b0f0d!important;color:#dce7df!important}
+body{padding:max(7px,env(safe-area-inset-top)) 7px calc(10px + env(safe-area-inset-bottom))!important;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"PingFang SC",monospace!important;font-size:9px!important;line-height:1.45}
+.wrap,.app{width:100%;max-width:1080px;margin:0 auto;display:block;min-width:0}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:32px;padding:5px 7px!important;margin:0;border:1px solid #29382e;border-radius:5px;background:#101613}
+.brand,.hd-t b{font-size:11px!important;letter-spacing:.2px;color:#dce7df}
+.dot{width:6px;height:6px;background:#58d68b;box-shadow:0 0 8px #58d68866}
+.clock{font-size:8px!important;color:#839187}
+.tabs,.flow{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:0!important;overflow:hidden;border:1px solid #29382e;border-radius:5px;background:#101613;margin:5px 0 7px!important;padding:0!important}
+.tabs .tab,.flow .tab{min-width:0;min-height:24px;padding:4px 1px!important;border:0!important;border-right:1px solid #29382e!important;border-radius:0!important;background:transparent!important;color:#839187!important;font-size:8px!important;white-space:normal;line-height:1.25}
+.tabs .tab:last-child,.flow .tab:last-child{border-right:0!important}
+.tabs .tab.on,.tabs .tab.active,.flow .tab.on{background:#163722!important;color:#58d68b!important}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 235px;gap:7px;align-items:start}
+.main,.side{min-width:0}
+#stage{min-width:0}
+.card{background:#101613!important;border:1px solid #29382e!important;border-radius:5px!important;padding:8px!important;box-shadow:none!important;margin-bottom:6px!important}
+.card .label,.label{font-size:8px!important;color:#839187!important}
+.value{font-size:12px!important;color:#dce7df!important}
+.sub,.hint,.meta{font-size:7.5px!important;line-height:1.5;color:#839187}
+.row{gap:5px}
+.status-grid{gap:5px}
+.status-item{padding:6px!important;background:#141c17!important;border:1px solid #29382e!important;border-radius:4px!important}
+.pick{padding:6px 2px!important;font-size:9px!important;border-color:#29382e!important}
+button,.btn{font-size:8px!important;border-radius:4px!important;padding:5px 7px!important}
+input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;background:#0b0f0d!important;color:#dce7df!important;border:1px solid #29382e!important;border-radius:4px!important}
+.side .card{margin-bottom:6px!important}
+.section-head{display:flex;align-items:center;gap:6px;padding:5px 6px;border-bottom:1px solid #29382e;background:#141c17}
+.section-head .mark{width:16px;height:16px;display:grid;place-items:center;border-radius:2px;background:#163722;color:#58d68b;font-size:8px}
+.section-head strong{font-size:9px;color:#dce7df}
+.section-body{padding:7px}
+.side-title{font-size:12px;font-weight:700;color:#dce7df;margin-bottom:4px}
+.side-rule{height:1px;background:#29382e;margin:7px 0}
+.side-state{display:flex;align-items:center;gap:5px;font-size:7px;color:#839187}
+.state-dot{width:5px;height:5px;border-radius:50%;background:#58d68b;flex:none}
+.side-hint{margin-top:7px;padding:6px;background:#0b100c;border-left:2px solid #2fb96a;font-size:7px;color:#839187;line-height:1.5}
+#tip{font-size:8px!important;margin:2px 0 5px}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr) 190px}}
+@media(max-width:650px){.layout{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr;gap:6px}.side .card{margin:0!important}.tabs .tab,.flow .tab{font-size:7px!important}}
+@media(max-width:420px){.side{grid-template-columns:1fr}.layout{gap:5px}}
+@media(orientation:landscape) and (max-height:620px){.layout{grid-template-columns:minmax(0,1.4fr) minmax(190px,.7fr)}.side{display:block}}
+@media(min-width:1200px){.layout{grid-template-columns:minmax(0,1fr) 260px}}
+</style>
 </head>
 <body>
-<div class="wrap">
-  <header>
+<div class="wrap app">
+  <header class="top">
     <div class="brand"><span class="dot"></span> 中国邮政储蓄银行</div>
     <div class="clock" id="clock">--</div>
   </header>
   <nav class="tabs" id="flow"></nav>
   <div class="sub" id="tip" style="color:var(--pink2)"></div>
+  <div class="layout"><main class="main">
   <div id="stage"></div>
+</main>
+<aside class="side">
+  <section class="card side-card"><div class="section-head"><span class="mark">A</span><strong>经营台账</strong></div><div class="section-body"><div class="side-title">银行业务</div><div class="sub">账户、资产、信贷、企业业务与经营数据</div><div class="side-rule"></div><div class="side-state"><span class="state-dot"></span><span>数据桥接由原插件接口维护</span></div></div></section>
+  <section class="card side-card"><div class="section-head"><span class="mark">i</span><strong>操作说明</strong></div><div class="section-body"><div class="sub">数据以银行业务接口返回为准；办理动作仍由原业务逻辑提交。</div><div class="side-hint">页面导航支持逐级返回；业务卡片与操作按钮保持原有行为。</div></div></section>
+</aside></div>
 </div>
 
 <script>
