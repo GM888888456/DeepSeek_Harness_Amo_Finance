@@ -1922,19 +1922,21 @@ class AmoFinancePlugin(Star):
                 "date": today, "open": open_value, "open_value": open_value,
             }
             self._save()
+        # 自动交易总开关必须是硬闸：关闭时只刷新行情、计算盈亏和检查保证金，
+        # 绝不因为「上头」或「亏损补仓」绕过开关。
+        if not self._bool("invest_auto_trade", True):
+            return
+
         stance = str((self.market_stance() or {}).get("stance") or "")
         try:
             total_pct = float(self.mood_signal().get("total_pnl_pct") or 0)
         except Exception:
             total_pct = 0.0
         if stance == "overconfident" or (self._aggressive() and total_pct <= -10.0):
-            # 上头 / 亏红了眼：她自己加仓（守配置上限），没人替她点按钮
+            # 激进加仓也必须受自动交易总开关约束，并继续遵守仓位/杠杆限制。
             self._leek_add_position()
 
         if self._state.get("invest_auto_date") == today:
-            return
-        # 用户定的口径：投资只提醒、不替她动手（想做她自己调 amo_invest）
-        if not self._bool("invest_auto_trade", False):
             return
         self._state["invest_auto_date"] = today
         self._save()
