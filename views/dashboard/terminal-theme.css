@@ -35,3 +35,7 @@ input:focus,select:focus,textarea:focus{outline:1px solid var(--pink)!important}
 .sheet,.modal>.sheet{background:#08140c!important;border-color:var(--line)!important}
 footer{color:var(--muted)} canvas{max-width:100%}
 @media(max-width:600px){body{padding-left:10px!important;padding-right:10px!important}.wrap,.app{width:100%;max-width:100%}.card{padding:10px}.tabs,.module-nav{gap:1px}.tab{padding-left:7px!important;padding-right:7px!important}.layout{display:block!important}.layout>.main,.layout>.side{width:100%;max-width:100%;min-width:0}.side{margin-top:10px}}
+
+/* 固定窄顶栏；导航停靠在顶栏下方，不随内容滚走。 */
+header,.top,.hd{position:sticky;top:0;z-index:22;min-height:36px;background:var(--bg);padding-top:4px;padding-bottom:4px}
+.tabs,.module-nav,.flow{top:36px;z-index:21}
