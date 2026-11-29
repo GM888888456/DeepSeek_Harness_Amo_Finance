@@ -1,0 +1,124 @@
+/* Amo Terminal restored dark-green skin — shared visual baseline */
+:root,
+html[data-theme="light"],
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg1: #07110b;
+  --bg2: #07110b;
+  --bg: #07110b;
+  --card: #0b1710;
+  --line: #1b3a27;
+  --line-soft: rgba(105, 213, 139, .14);
+  --text: #d4ead9;
+  --muted: #7f9f87;
+  --pink: #69d58b;
+  --pink2: #38b96d;
+  --ok: #82df9e;
+  --hover: #10271a;
+  --track: rgba(105, 213, 139, .14);
+  --canvas-grid: rgba(105, 213, 139, .16);
+  --canvas-axis: rgba(105, 213, 139, .24);
+  --canvas-label: rgba(196, 226, 202, .78);
+  --canvas-fill: rgba(105, 213, 139, .20);
+  --pink-quiet: rgba(105, 213, 139, .10);
+}
+html, body {
+  background: var(--bg) !important;
+  color: var(--text) !important;
+  color-scheme: dark;
+}
+body {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace !important;
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap, .app { max-width: 560px; }
+header, .top, .hd {
+  min-height: 38px;
+  background: var(--bg);
+}
+.brand, .hd-t b { color: var(--text); letter-spacing: .04em; }
+.dot, .mark, .state-dot { background: var(--pink) !important; box-shadow: 0 0 8px rgba(105,213,139,.35); }
+.clock, .hint, .meta, .sub, .label { color: var(--muted); }
+.card, .pane, .hero, .side-card, .side-status, .side-note, .sheet-card {
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.card { padding: 12px; }
+.card-title, .card-hd, .section-head, .sheet-hd, .sheet-head {
+  border-color: var(--line) !important;
+}
+.tabs, .module-nav, .flow {
+  display: flex;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  gap: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: none;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 7px 0 !important;
+  background: rgba(7,17,11,.97) !important;
+  border-top: 1px solid var(--line) !important;
+  border-bottom: 1px solid var(--line) !important;
+  border-radius: 0 !important;
+}
+.tabs::-webkit-scrollbar, .module-nav::-webkit-scrollbar { display: none; }
+.tab, .flow li {
+  flex: 0 0 auto;
+  border: 0 !important;
+  border-radius: 3px !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  font-size: 12px !important;
+  padding: 6px 8px !important;
+}
+.tab.active, .tab.on, .flow li.cur, .chip.on, .chip.active {
+  color: var(--pink) !important;
+  background: var(--pink-quiet) !important;
+  box-shadow: inset 0 -1px 0 var(--pink);
+}
+button, .btn, input[type="button"], input[type="submit"] {
+  background: #0d1d13;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+button:hover, .btn:hover { background: var(--hover) !important; border-color: var(--pink) !important; }
+button.primary, .btn.primary, .pri { background: var(--pink) !important; color: #061009 !important; border-color: var(--pink) !important; }
+input, select, textarea, .input, .field input, .field select, .field textarea {
+  background: #08140c !important;
+  color: var(--text) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 4px !important;
+}
+input:focus, select:focus, textarea:focus { outline: 1px solid var(--pink) !important; }
+.track { background: var(--track) !important; border-radius: 2px !important; }
+.fill { background: var(--pink) !important; border-radius: 2px !important; }
+.pill, .chip, .tag, .badge, .phase-chip {
+  color: var(--muted);
+  background: #0a1a10;
+  border-color: var(--line);
+  border-radius: 3px !important;
+}
+.row, .list li, .it { border-color: var(--line-soft) !important; }
+.toast { background: #0b1710 !important; color: var(--text) !important; border-color: var(--line) !important; }
+.sheet, .modal > .sheet { background: #08140c !important; border-color: var(--line) !important; }
+footer { color: var(--muted); }
+canvas { max-width: 100%; }
+@media (max-width: 600px) {
+  body { padding-left: 10px !important; padding-right: 10px !important; }
+  .wrap, .app { width: 100%; max-width: 100%; }
+  .card { padding: 10px; }
+  .tabs, .module-nav { gap: 1px; }
+  .tab { padding-left: 7px !important; padding-right: 7px !important; }
+}
