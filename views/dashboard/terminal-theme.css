@@ -39,3 +39,40 @@ footer{color:var(--muted)}canvas{max-width:100%}
 .hf-chart-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;color:var(--muted);font-size:10px}
 #hfEmotionChart{display:block;width:100%;height:156px}
 @media(max-width:600px){body{padding-left:8px!important;padding-right:8px!important}.wrap,.app{width:100%;max-width:100%!important}.card{padding:8px!important}.layout{display:block!important}.layout>.main,.layout>.side{width:100%;max-width:100%;min-width:0}.side{margin-top:8px}}
+
+
+/* 第二轮：移动端可读性、触控与模块导航密度 */
+button,.btn,input[type=button],input[type=submit]{min-height:32px}
+input,select,textarea,.input{min-height:34px;font-size:12px!important;line-height:1.4}
+button:focus-visible,.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--pink)!important;outline-offset:2px}
+.card,.pane{min-width:0;overflow-wrap:anywhere}
+.value{overflow-wrap:anywhere;line-height:1.45}
+.sub,.hint,.meta{line-height:1.55}
+.tabs .tab,.module-nav .tab{min-height:28px!important;display:flex!important;align-items:center!important;justify-content:center!important}
+body:has(.quick-actions) .tabs{grid-template-columns:repeat(7,minmax(0,1fr))!important}
+body:has(#pane-people) .tabs{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+body:has(#sideCorpCount) .module-nav{grid-template-columns:repeat(7,minmax(0,1fr))!important}
+body:has(#sideExamCount) .module-nav{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+body:has(#sideRevenue) .module-nav{grid-template-columns:repeat(7,minmax(0,1fr))!important}
+body:has(#pane-people) .relation-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+body:has(#pane-people) .relation-form .wide{grid-column:1/-1}
+body:has(#pane-people) .metric-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:600px){
+ body{font-size:12px!important}
+ .card{padding:9px!important}
+ .sub,.hint,.meta,.label,.relation-meta,.metric span{font-size:10px!important}
+ .value,.metric strong{font-size:13px!important}
+ .tabs .tab,.module-nav .tab{font-size:9px!important;padding:4px 1px!important}
+ .side{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .side .card{margin:0!important}
+ .status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:420px){
+ body:has(#pane-people) .relation-form{grid-template-columns:1fr}
+ body:has(#pane-people) .relation-form .wide{grid-column:auto}
+ .side{grid-template-columns:1fr}
+ .quick-action{min-height:36px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
