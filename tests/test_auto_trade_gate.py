@@ -13,12 +13,6 @@ def _invest_tick_source():
 
 def test_auto_trade_switch_is_checked_before_any_autonomous_order():
     node = _invest_tick_source()
-    calls = [
-        (index, child.func.attr if isinstance(child.func, ast.Attribute) else child.func.id
-         if isinstance(child.func, ast.Name) else "")
-        for index, child in enumerate(node.body)
-        if isinstance(child, ast.Expr) and isinstance(child.value, ast.Call)
-    ]
     # The hard gate must appear before the aggressive add-position path.
     gate_index = next(
         index for index, child in enumerate(node.body)
