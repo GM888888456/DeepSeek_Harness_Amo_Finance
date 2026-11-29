@@ -76,3 +76,19 @@ body:has(#pane-people) .metric-row{grid-template-columns:repeat(3,minmax(0,1fr))
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* 移动端文字层级：保证缩小后仍可读 */
+@media(max-width:600px){
+ .card .label,.card-title,.card-hd,.section-head strong,.side-title,.label{font-size:10px!important}
+ .sub,.hint,.meta,.relation-meta,.metric span,.side-state,.side-hint{font-size:9.5px!important}
+ .pick,.list li,.relation-row{font-size:11px!important}
+ .pick .v,.list .s{font-size:10px!important}
+ .side-kpi span{font-size:9px!important}
+ .side-kpi b{font-size:12px!important}
+ input,select,textarea,.input{font-size:12px!important}
+}
+@media(max-width:360px){
+ .tabs .tab,.module-nav .tab{font-size:8px!important}
+ .card .label,.card-title,.card-hd,.section-head strong,.side-title,.label{font-size:9.5px!important}
+}
