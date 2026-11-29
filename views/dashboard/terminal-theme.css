@@ -122,3 +122,14 @@ canvas { max-width: 100%; }
   .tabs, .module-nav { gap: 1px; }
   .tab { padding-left: 7px !important; padding-right: 7px !important; }
 }
+
+/* Keep the compact terminal masthead and navigation visible while content scrolls. */
+header, .top, .hd {
+  position: sticky;
+  top: 0;
+  z-index: 22;
+  min-height: 36px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.tabs, .module-nav, .flow { top: 36px; z-index: 21; }
