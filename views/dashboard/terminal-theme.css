@@ -20,7 +20,7 @@ header,.top,.hd{min-height:38px;background:var(--bg)}
 .card{padding:12px}
 .card-title,.card-hd,.section-head,.sheet-hd,.sheet-head{border-color:var(--line)!important}
 .tabs,.module-nav,.flow{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:3px;overflow-x:auto!important;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;position:sticky;top:0;z-index:20;padding:7px 0!important;background:rgba(7,17,11,.97)!important;border-top:1px solid var(--line)!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;min-width:0}
-.tabs::-webkit-scrollbar,.module-nav::-webkit-scrollbar{display:none}
+.tabs::-webkit-scrollbar,.module-nav::-webkit-scrollbar{display:none}.module-nav .tab{flex:0 0 auto!important;min-width:max-content!important;font-size:12px!important;padding:6px 8px!important}
 .tab,.flow li{flex:0 0 auto!important;min-width:max-content;border:0!important;border-radius:3px!important;background:transparent!important;color:var(--muted)!important;font-size:12px!important;padding:6px 8px!important}
 .tab.active,.tab.on,.flow li.cur,.chip.on,.chip.active{color:var(--pink)!important;background:var(--pink-quiet)!important;box-shadow:inset 0 -1px 0 var(--pink)}
 button,.btn,input[type=button],input[type=submit]{background:#0d1d13;color:var(--text);border:1px solid var(--line);border-radius:4px!important;box-shadow:none!important}
