@@ -211,6 +211,25 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
 
   var V = {};
 
+  function searchable(c, items, placeholder, build) {
+    var input = document.createElement("input");
+    input.type = "search"; input.className = "input"; input.placeholder = placeholder;
+    input.setAttribute("aria-label", placeholder); input.style.margin = "8px 0";
+    var list = h("div");
+    (items || []).forEach(function (item) { list.appendChild(build(item)); });
+    var empty = h("div", "sub", "没有匹配的项目"); empty.hidden = true; list.appendChild(empty);
+    input.addEventListener("input", function () {
+      var q = input.value.trim().toLocaleLowerCase(), count = 0;
+      Array.prototype.forEach.call(list.children, function (node) {
+        if (node === empty) return;
+        var show = !q || node.textContent.toLocaleLowerCase().indexOf(q) >= 0;
+        node.hidden = !show; if (show) count++;
+      });
+      empty.hidden = count !== 0;
+    });
+    c.appendChild(input); c.appendChild(list);
+  }
+
   V.home = function (wrap) {
     var g = I("group") || [];
     var c = card("经营总览", "中国邮政储蓄银行");
@@ -239,10 +258,11 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
   };
 
   V.depts = function (wrap) {
-    var c = card("总行架构", (I("departments") || []).length + " 个部门");
-    (I("departments") || []).forEach(function (d) {
-      c.appendChild(pick(d.name, d.head + " · " + d.price + " 人", {
-        onClick: function () { push("dept", { d: d }, d.name); render(); } }));
+    var rows = I("departments") || [];
+    var c = card("总行架构", rows.length + " 个部门");
+    searchable(c, rows, "搜索部门名称或负责人", function (d) {
+      return pick(d.name, d.head + " · " + d.price + " 人", {
+        onClick: function () { push("dept", { d: d }, d.name); render(); } });
     });
     foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
@@ -262,15 +282,16 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
   V.retail = function (wrap) { listProducts(wrap, "retail", "对私产品"); };
 
   function listProducts(wrap, kind, title) {
-    var c = card(title, (I(kind) || []).length + " 个");
-    (I(kind) || []).forEach(function (p) {
+    var rows = I(kind) || [];
+    var c = card(title, rows.length + " 个");
+    searchable(c, rows, "搜索产品名称或说明", function (p) {
       var r = h("div", "row between");
       var l = h("div");
       l.appendChild(h("div", "sub", p.name));
       l.appendChild(h("div", "sub", String(p.note || "").split("｜")[0]));
       r.appendChild(l);
       r.appendChild(h("div", "sub", String(p.note || "").split("｜")[1] || ""));
-      c.appendChild(r);
+      return r;
     });
     foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
@@ -346,23 +367,20 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
   };
 
   V.stocks = function (wrap) {
-    var rows = I("stocks");
-    var c = card("股票", rows.length + " 只");
-    if (!rows.length) c.appendChild(h("div", "sub", "还没持仓。"));
-    rows.forEach(function (x) {
-      if (x.summary) {
-        var pct = (x.pnl_pct == null) ? "" : ("（" + Number(x.pnl_pct).toFixed(2) + "%）");
-        var sign = Number(x.pnl || 0) >= 0 ? "+" : "";
-        var txt = (x.name === "总市值") ? yuan(x.value || 0)
-          : (x.name === "总权益") ? yuan(x.value || 0)
-          : (sign + yuan(x.pnl || 0) + pct);
-        c.appendChild(pick(x.name, txt, { onClick: function () {} }));
-        return;
-      }
+    var rows = I("stocks"), positions = rows.filter(function (x) { return !x.summary; });
+    var c = card("股票", positions.length + " 只");
+    rows.filter(function (x) { return !!x.summary; }).forEach(function (x) {
+      var pct = (x.pnl_pct == null) ? "" : ("（" + Number(x.pnl_pct).toFixed(2) + "%）");
+      var sign = Number(x.pnl || 0) >= 0 ? "+" : "";
+      var txt = (x.name === "总市值" || x.name === "总权益") ? yuan(x.value || 0) : (sign + yuan(x.pnl || 0) + pct);
+      c.appendChild(pick(x.name, txt, { onClick: function () {} }));
+    });
+    if (!positions.length) c.appendChild(h("div", "sub", "还没持仓。"));
+    searchable(c, positions, "搜索股票名称或代码", function (x) {
       var p2 = (x.pnl == null) ? "" : (" · " + (Number(x.pnl) >= 0 ? "+" : "") + yuan(x.pnl) +
         (x.pnl_pct == null ? "" : "（" + Number(x.pnl_pct).toFixed(1) + "%）"));
-      c.appendChild(pick(x.name, (x.shares || 0) + " 股" + p2, {
-        onClick: function () { push("stock", { x: x }, x.name); render(); } }));
+      return pick(x.name, (x.shares || 0) + " 股" + p2, {
+        onClick: function () { push("stock", { x: x }, x.name); render(); } });
     });
     foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
