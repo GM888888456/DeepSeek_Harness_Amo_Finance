@@ -91,6 +91,69 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
 .side-kpi b{display:block;margin-top:3px;font-size:11px;color:#58d68b;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 </style>
   <link rel="stylesheet" href="./terminal-theme.css?v=5">
+<style id="amo-warm-responsive">
+
+/* Amo Warm Minimal UI · responsive portrait/landscape layer */
+:root{--amo-bg:#f7f5f0;--amo-card:#fff;--amo-ink:#292720;--amo-muted:#827c72;--amo-line:#e9e3d9;--amo-accent:#a88b72;--amo-soft:#f2ede5;--amo-shadow:0 5px 20px rgba(75,58,40,.055);--amo-top-h:58px;color-scheme:light}
+html,body{background:var(--amo-bg)!important;color:var(--amo-ink)!important;min-height:100%;overscroll-behavior-y:contain}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans CJK SC",sans-serif!important}
+.app,.wrap.app{background:var(--amo-bg)!important;color:var(--amo-ink)!important;min-height:100dvh}
+.top{position:sticky!important;top:0!important;z-index:1000!important;min-height:var(--amo-top-h)!important;padding:8px clamp(12px,2vw,24px)!important;background:rgba(255,255,255,.94)!important;color:var(--amo-ink)!important;border:0!important;border-bottom:1px solid var(--amo-line)!important;box-shadow:0 2px 12px rgba(55,43,31,.035)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.brand{color:var(--amo-ink)!important;font-weight:650!important;letter-spacing:.02em}
+.clock{color:var(--amo-muted)!important;font-variant-numeric:tabular-nums}
+.tabs{position:sticky!important;top:var(--amo-top-h)!important;z-index:900!important;background:rgba(247,245,240,.96)!important;border-bottom:1px solid var(--amo-line)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);overflow-x:auto!important;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab,.btn,button{font-family:inherit}
+.tab{color:var(--amo-muted)!important;border-color:var(--amo-line)!important}
+.tab.active,.tab.on{background:var(--amo-soft)!important;color:var(--amo-ink)!important;border-color:#d8c9b8!important}
+.layout{width:100%;max-width:1600px;margin:0 auto!important;padding:clamp(10px,1.8vw,22px)!important;gap:clamp(10px,1.5vw,20px)!important;align-items:start}
+.main{min-width:0!important;color:var(--amo-ink)!important}
+.card,.side-card,.pane>.card{background:var(--amo-card)!important;color:var(--amo-ink)!important;border:1px solid var(--amo-line)!important;border-radius:16px!important;box-shadow:var(--amo-shadow)!important}
+.card-title,.section-head,.label,.section-head strong{color:var(--amo-ink)!important}
+.section-head{border-color:var(--amo-line)!important}
+.section-body,.sub,.hint,.side-hint{color:var(--amo-muted)!important}
+.input,select,textarea{background:#fff!important;color:var(--amo-ink)!important;border:1px solid var(--amo-line)!important;border-radius:10px!important}
+.btn{border-radius:10px!important}
+.side{min-width:0}
+.amo-plugin-tag{display:inline-flex;align-items:center;white-space:nowrap;margin-left:8px;padding:5px 9px;border:1px solid var(--amo-line);border-radius:999px;background:#faf8f4;color:var(--amo-muted);font-size:11px;font-weight:600}
+.amo-restore{border:1px solid var(--amo-line)!important;border-radius:999px!important;background:#fff!important;color:var(--amo-muted)!important;padding:5px 9px!important;font-size:11px!important;white-space:nowrap}
+.amo-card-actions{display:flex;gap:5px;align-items:center;margin-left:auto;flex-shrink:0}
+.amo-card-action{border:1px solid var(--amo-line)!important;border-radius:8px!important;background:#faf8f4!important;color:var(--amo-muted)!important;padding:3px 7px!important;font-size:11px!important;line-height:1.4!important}
+.amo-card-collapsed>.section-body,.amo-card-collapsed>.card-body,.amo-card-collapsed>.content,.amo-card-collapsed>[data-amo-body]{display:none!important}
+.amo-card-hidden{display:none!important}
+.amo-empty-state{padding:10px 12px;color:var(--amo-muted);font-size:12px}
+@media (orientation:portrait),(max-aspect-ratio:1/1){
+ :root{--amo-top-h:54px}
+ .layout{display:block!important;padding:10px!important}
+ .main{width:100%!important}
+ .side{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px}
+ .tabs{white-space:nowrap}
+ .card{margin-bottom:10px}
+ .status-grid,.hf-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media (orientation:landscape) and (min-aspect-ratio:4/3){
+ :root{--amo-top-h:56px}
+ .layout{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(240px, min(28vw,360px))!important}
+ .main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
+ .main>.tab-panel,.main>.pane,.main>#stage{grid-column:1/-1;min-width:0}
+ .side{display:flex;flex-direction:column;gap:12px;position:sticky;top:calc(var(--amo-top-h) + 54px)}
+ .status-grid,.hf-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media (orientation:landscape) and (max-width:900px){
+ .layout{grid-template-columns:minmax(0,1fr) 220px!important;padding:8px!important}
+ .side{position:static}
+ .card{border-radius:12px!important}
+}
+@media (max-width:520px){
+ .top{padding-left:10px!important;padding-right:10px!important}
+ .brand{font-size:14px!important}
+ .amo-plugin-tag{font-size:10px;padding:4px 7px}
+ .layout{padding:8px!important}
+ .card{border-radius:13px!important}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+</style>
 </head>
 <body>
 <div class="wrap app">
@@ -440,5 +503,58 @@ function walk(root){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>walk(document.body),{once:true});else walk(document.body);
 new MutationObserver(records=>records.forEach(r=>{if(r.type==="characterData")walk(r.target);else r.addedNodes.forEach(walk)})).observe(document.documentElement,{subtree:true,childList:true,characterData:true});
-})();</script></body>
+})();</script><script id="amo-warm-ui">
+
+/* Amo Warm UI behaviors: adaptive layout, clock, collapsible/hideable cards */
+(function(){
+ "use strict";
+ var plugin=(document.title||"Amo").replace(/^我想永远陪着你[·-]?/,"").replace(/^DeepSeek Harness Amo /i,"").trim()||"状态插件";
+ var top=document.querySelector(".top"),clock=document.querySelector("#clock,.clock");
+ if(top){
+   var tag=top.querySelector(".amo-plugin-tag");
+   if(!tag){tag=document.createElement("span");tag.className="amo-plugin-tag";tag.textContent=plugin;tag.title="当前插件";if(clock&&clock.parentNode)clock.parentNode.appendChild(tag);else top.appendChild(tag)}
+   var restore=document.createElement("button");restore.type="button";restore.className="amo-restore";restore.textContent="恢复隐藏";
+   restore.addEventListener("click",function(){document.querySelectorAll(".amo-card-hidden").forEach(function(el){el.classList.remove("amo-card-hidden")});});
+   var cluster=tag.parentElement||top;cluster.appendChild(restore);
+ }
+ function tick(){
+   if(!clock)return;
+   var d=new Date(),w=["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
+   var p=function(n){return String(n).padStart(2,"0")};
+   clock.textContent=d.getFullYear()+"年"+p(d.getMonth()+1)+"月"+p(d.getDate())+"日 · "+w[d.getDay()]+" · "+p(d.getHours())+":"+p(d.getMinutes());
+ }
+ tick();setInterval(tick,30000);
+ function enhance(){
+   document.querySelectorAll(".card").forEach(function(card){
+     if(card.dataset.amoEnhanced==="1")return;
+     var head=card.querySelector(":scope > .section-head,:scope > .card-title,:scope > .row.between,:scope > .label");
+     if(!head)return;
+     card.dataset.amoEnhanced="1";
+     var actions=document.createElement("span");actions.className="amo-card-actions";
+     var hide=document.createElement("button");hide.type="button";hide.className="amo-card-action";hide.textContent="隐藏";hide.setAttribute("aria-label","隐藏此模块");
+     hide.addEventListener("click",function(e){e.stopPropagation();card.classList.add("amo-card-hidden")});
+     var collapse=document.createElement("button");collapse.type="button";collapse.className="amo-card-action";collapse.textContent="收起";collapse.setAttribute("aria-expanded","true");
+     collapse.addEventListener("click",function(e){
+       e.stopPropagation();var nodes=Array.prototype.slice.call(card.children).filter(function(n){return n!==head&&n!==actions});
+       var isCollapsed=card.classList.toggle("amo-card-collapsed");
+       nodes.forEach(function(n){if(n.classList.contains("section-head")||n.classList.contains("card-title"))return;n.hidden=isCollapsed});
+       collapse.textContent=isCollapsed?"展开":"收起";collapse.setAttribute("aria-expanded",String(!isCollapsed));
+     });
+     actions.appendChild(collapse);actions.appendChild(hide);head.appendChild(actions);
+   });
+ }
+ function adapt(){
+   var wide=window.matchMedia("(orientation: landscape) and (min-aspect-ratio: 4/3)").matches;
+   document.documentElement.classList.toggle("amo-landscape",wide);
+   document.documentElement.classList.toggle("amo-portrait",!wide);
+   document.documentElement.dataset.amoLayout=wide?"landscape":"portrait";
+ }
+ enhance();adapt();
+ if(window.ResizeObserver){new ResizeObserver(function(){adapt();enhance()}).observe(document.documentElement)}
+ window.addEventListener("resize",adapt,{passive:true});window.addEventListener("orientationchange",adapt,{passive:true});
+ new MutationObserver(function(){enhance()}).observe(document.body,{subtree:true,childList:true});
+})();
+
+</script>
+</body>
 </html>
