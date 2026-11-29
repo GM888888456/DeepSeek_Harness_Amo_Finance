@@ -84,6 +84,12 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
 .crumbs .crumb.current{color:#58d68b;background:#12271a}
 @media(max-width:650px){.module-nav .tab{font-size:7px!important;padding:4px 1px!important}.crumbs{min-height:16px}}
 </style>
+<style id="amo-v2-live-side">
+.side-live{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:7px 0}
+.side-kpi{min-width:0;padding:6px;background:#0b100c;border:1px solid #29382e;border-radius:3px}
+.side-kpi span{display:block;font-size:7px;color:#839187}
+.side-kpi b{display:block;margin-top:3px;font-size:11px;color:#58d68b;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+</style>
 </head>
 <body>
 <div class="wrap app">
@@ -98,7 +104,7 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
   <div id="stage"></div>
 </main>
 <aside class="side">
-  <section class="card side-card"><div class="section-head"><span class="mark">A</span><strong>经营台账</strong></div><div class="section-body"><div class="side-title">银行业务</div><div class="sub">账户、资产、信贷、企业业务与经营数据</div><div class="side-rule"></div><div class="side-state"><span class="state-dot"></span><span>数据桥接由原插件接口维护</span></div></div></section>
+  <section class="card side-card"><div class="section-head"><span class="mark">A</span><strong>经营台账</strong></div><div class="section-body"><div class="side-title">银行业务</div><div class="sub">账户、资产、信贷、企业业务与经营数据</div><div class="side-live"><div class="side-kpi"><span>部门</span><b id="sideDeptCount">—</b></div><div class="side-kpi"><span>对公产品</span><b id="sideCorpCount">—</b></div><div class="side-kpi"><span>对私产品</span><b id="sideRetailCount">—</b></div><div class="side-kpi"><span>利率项目</span><b id="sideRateCount">—</b></div></div><div class="side-rule"></div><div class="side-state"><span class="state-dot"></span><span>数据桥接由原插件接口维护</span></div></div></section>
   <section class="card side-card"><div class="section-head"><span class="mark">i</span><strong>操作说明</strong></div><div class="section-body"><div class="sub">数据以银行业务接口返回为准；办理动作仍由原业务逻辑提交。</div><div class="side-hint">页面导航支持逐级返回；业务卡片与操作按钮保持原有行为。</div></div></section>
 </aside></div>
 </div>
@@ -392,7 +398,13 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
     t.textContent = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
   }
   clock(); setInterval(clock, 20000);
-  async function boot() { await reload(); render(); }
+  async function boot() { await reload();
+    if (el("sideDeptCount")) el("sideDeptCount").textContent = String((I("departments") || []).length);
+    if (el("sideCorpCount")) el("sideCorpCount").textContent = String((I("corporate") || []).length);
+    if (el("sideRetailCount")) el("sideRetailCount").textContent = String((I("retail") || []).length);
+    if (el("sideRateCount")) el("sideRateCount").textContent = String((I("rates") || []).length);
+    render();
+  }
   wait(boot);
 })();
 </script>
