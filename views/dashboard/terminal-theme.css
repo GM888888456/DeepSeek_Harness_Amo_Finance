@@ -139,3 +139,7 @@ th{color:var(--muted);font-weight:600}
  .relation-form .wide{grid-column:auto!important}
  .stack-actions button{flex-basis:100%}
 }
+
+
+/* Bugfix：显式尊重 hidden，避免组件 display 规则覆盖浏览器默认隐藏行为 */
+[hidden]{display:none!important}
