@@ -198,17 +198,17 @@ class AmoFinancePlugin(Star):
     # ------------------------------------------------------------------
 
     def _aggressive(self) -> bool:
-        return self._bool("invest_aggressive", True)
+        return self._bool("invest_aggressive", False)
 
     def _leverage(self) -> int:
         """杠杆倍数：1–50。她自己调过就用她的，否则用配置。"""
         value = self._state.get("leverage_override")
         if value is None:
-            value = self._cfg("invest_leverage", 10)
+            value = self._cfg("invest_leverage", 1)
         try:
-            value = int(float(value or 3))
+            value = int(float(value or 1))
         except Exception:
-            value = 3
+            value = 1
         return max(1, min(50, value))
 
     def set_leverage(self, times: int) -> dict[str, Any]:
@@ -224,10 +224,10 @@ class AmoFinancePlugin(Star):
 
     def _anytime(self) -> bool:
         """非交易时段也允许下单（用最新价/收盘价成交）。"""
-        return self._bool("invest_anytime", True)
+        return self._bool("invest_anytime", False)
 
     def _futures_enabled(self) -> bool:
-        return self._bool("futures_enable", True)
+        return self._bool("futures_enable", False)
 
     def _board(self):
         board = getattr(self, "_quote_board", None)
@@ -1442,12 +1442,14 @@ class AmoFinancePlugin(Star):
         code = market_mod.normalize(symbol)
         if not code:
             return {"ok": False, "reason": "认不出这只股票"}
+        market = market_mod.market_of(code)
+        if not self._anytime() and not market_mod.trading_open(market):
+            return {"ok": False, "reason": "当前非交易时段，已按交易时间规则暂缓买入"}
         quotes = self._board().quotes([code])
         data = quotes.get(code)
         if not data:
             return {"ok": False, "reason": "行情拿不到，先不买"}
         price = float(data["price"])
-        market = market_mod.market_of(code)
         if budget and not qty:
             qty = pf.qty_from_budget(float(budget), price, market)
         try:
@@ -1540,12 +1542,14 @@ class AmoFinancePlugin(Star):
         pos = positions.get(code) if code else None
         if not pos:
             return {"ok": False, "reason": "没有这只"}
+        market = market_mod.market_of(code)
+        if not self._anytime() and not market_mod.trading_open(market):
+            return {"ok": False, "reason": "当前非交易时段，已按交易时间规则暂缓卖出"}
         quotes = self._board().quotes([code])
         data = quotes.get(code)
         if not data:
             return {"ok": False, "reason": "行情拿不到，先不卖"}
         price = float(data["price"])
-        market = market_mod.market_of(code)
         holding = int(pos.get("qty") or 0)
         if all_out or not qty:
             qty = holding
