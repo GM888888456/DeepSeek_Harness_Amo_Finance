@@ -29,6 +29,7 @@
     .form input, .form select { font: inherit; font-size: 12px; padding: 7px 9px;
       border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); }
   </style>
+<style id="amo-v2-extra">.amo-state{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:7px}.amo-state .cell{border:1px solid var(--line);padding:6px 7px;background:#070b09;min-width:0}.amo-state .k{font-size:7px;color:var(--muted)}.amo-state .v{font-size:9px;color:var(--text);margin-top:2px;overflow-wrap:anywhere}.amo-state .wide{grid-column:1/-1}.amo-expression{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.amo-expression span{border:1px solid var(--line);padding:2px 5px;font-size:7px;color:var(--muted)}@media(max-width:520px){.amo-state{grid-template-columns:1fr 1fr}}</style><!-- Amo Terminal v2 中文界面层 -->
 </head>
 <body>
 <div class="wrap">
@@ -325,5 +326,5 @@
   wait(boot);
 })();
 </script>
-</body>
+<script>(function(){const M={"READY":"就绪","LIVE":"运行中","LINKED":"已连接","OK":"正常","INFO":"信息","ERROR":"错误","CORE":"核心","WORLD":"世界","SCHEDULE":"日程","MEMORY":"记忆","MEDIA":"媒体","RUNTIME":"运行时","CONSOLE":"控制台","API":"接口","DEBUG":"调试","CONFIG":"配置","CHAIN":"调用链","LINK":"连接","FILTER":"筛选","EXPORT":"导出","ACCOUNTING":"统计归类","MODEL ROUTER":"模型路由","USAGE":"用量","ITEMS":"项","INPUT":"输入","OUTPUT":"输出","TODAY":"今日","TOTAL":"合计","STATUS":"状态","SETTINGS":"设置","REFRESH":"刷新","SAVE":"保存","DELETE":"删除","CLOSE":"关闭","SEARCH":"搜索","EMOTION STATE":"情绪状态","HEARTFLOW":"情绪状态机","EVENT":"事件","CAUSE":"原因","ACCUMULATION":"情绪积累","DECAY":"衰减","PERSISTENCE":"持续","PRIMARY":"主情绪","SECONDARY":"次情绪","INTENSITY":"强度","TARGET":"目标","DESIRE":"欲求","RELATIONSHIP MODIFIER":"关系修正","PHYSIOLOGY SNAPSHOT":"生理状态","EXPRESSION":"表达状态","TONE":"语气","WARMTH":"亲和度","DIRECTNESS":"直接度","SARCASM":"讽刺度","BEHAVIOR":"行为倾向","PROVIDER":"供应商"};function t(s){Object.keys(M).sort((a,b)=>b.length-a.length).forEach(k=>s=s.split(k).join(M[k]));return s}function w(){const x=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),a=[];while(x.nextNode())a.push(x.currentNode);a.forEach(n=>{if(n.nodeValue.trim())n.nodeValue=t(n.nodeValue)});document.querySelectorAll("[placeholder],[title],[aria-label]").forEach(e=>["placeholder","title","aria-label"].forEach(k=>{if(e.hasAttribute(k))e.setAttribute(k,t(e.getAttribute(k)))}))}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",w);else w();new MutationObserver(w).observe(document.documentElement,{subtree:true,childList:true})})();</script></body>
 </html>
