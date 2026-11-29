@@ -217,7 +217,7 @@ input,select,textarea,.input{font-size:9px!important;padding:5px 7px!important;b
     input.setAttribute("aria-label", placeholder); input.style.margin = "8px 0";
     var list = h("div");
     (items || []).forEach(function (item) { list.appendChild(build(item)); });
-    var empty = h("div", "sub", "没有匹配的项目"); empty.hidden = true; list.appendChild(empty);
+    var empty = h("div", "sub", (items || []).length ? "没有匹配的项目" : "暂无数据"); empty.hidden = (items || []).length > 0; list.appendChild(empty);
     input.addEventListener("input", function () {
       var q = input.value.trim().toLocaleLowerCase(), count = 0;
       Array.prototype.forEach.call(list.children, function (node) {
