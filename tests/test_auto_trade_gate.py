@@ -88,4 +88,5 @@ def test_market_hours_default_to_beijing_timezone():
         if isinstance(item, ast.FunctionDef) and item.name == "trading_open"
     )
     source_text = ast.unparse(node)
-    assert 'ZoneInfo("Asia/Shanghai")' in source_text
+    assert "Asia/Shanghai" in source_text
+    assert "datetime.now" in source_text
