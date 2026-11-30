@@ -458,7 +458,7 @@
 
 /* ===== 兼容层：四个功能插件沿用 Terminal 的样式表，这里只补 Terminal 没有的结构类 ===== */
 .wrap, .wrap.app { max-width: 1080px; gap: 12px; }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 12px; align-items: start; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
 .main, .side { min-width: 0; }
 #stage { min-width: 0; }
 @media (max-width: 760px) {
@@ -539,10 +539,7 @@
   <div class="layout"><main class="main">
   <div id="stage"></div>
 </main>
-<aside class="side">
-  <section class="card side-card"><div class="section-head"><span class="mark">A</span><strong>经营台账</strong></div><div class="section-body"><div class="side-title">银行业务</div><div class="sub">账户、资产、信贷、企业业务与经营数据</div><div class="side-live"><div class="side-kpi"><span>部门</span><b id="sideDeptCount">—</b></div><div class="side-kpi"><span>对公产品</span><b id="sideCorpCount">—</b></div><div class="side-kpi"><span>对私产品</span><b id="sideRetailCount">—</b></div><div class="side-kpi"><span>利率项目</span><b id="sideRateCount">—</b></div></div><div class="side-rule"></div><div class="side-state"><span class="state-dot"></span><span>数据桥接由原插件接口维护</span></div></div></section>
-  <section class="card side-card"><div class="section-head"><span class="mark">i</span><strong>操作说明</strong></div><div class="section-body"><div class="sub">数据以银行业务接口返回为准；办理动作仍由原业务逻辑提交。</div><div class="side-hint">页面导航支持逐级返回；业务卡片与操作按钮保持原有行为。</div></div></section>
-</aside></div>
+</div>
 </div>
 
 <script>
@@ -875,58 +872,20 @@ function walk(root){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>walk(document.body),{once:true});else walk(document.body);
 new MutationObserver(records=>records.forEach(r=>{if(r.type==="characterData")walk(r.target);else r.addedNodes.forEach(walk)})).observe(document.documentElement,{subtree:true,childList:true,characterData:true});
-})();</script><script id="amo-warm-ui">
-
-/* Amo Warm UI behaviors: adaptive layout, clock, collapsible/hideable cards */
+})();</script><script id="amo-clock">
 (function(){
- "use strict";
- var plugin=(document.title||"Amo").replace(/^我想永远陪着你[·-]?/,"").replace(/^DeepSeek Harness Amo /i,"").trim()||"状态插件";
- var top=document.querySelector(".top"),clock=document.querySelector("#clock,.clock");
- if(top){
-   var tag=top.querySelector(".amo-plugin-tag");
-   if(!tag){tag=document.createElement("span");tag.className="amo-plugin-tag";tag.textContent=plugin;tag.title="当前插件";if(clock&&clock.parentNode)clock.parentNode.appendChild(tag);else top.appendChild(tag)}
-   var restore=document.createElement("button");restore.type="button";restore.className="amo-restore";restore.textContent="恢复隐藏";
-   restore.addEventListener("click",function(){document.querySelectorAll(".amo-card-hidden").forEach(function(el){el.classList.remove("amo-card-hidden")});});
-   var cluster=tag.parentElement||top;cluster.appendChild(restore);
- }
- function tick(){
-   if(!clock)return;
-   var d=new Date(),w=["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
-   var p=function(n){return String(n).padStart(2,"0")};
-   clock.textContent=d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+w[d.getDay()]+" "+p(d.getHours())+":"+p(d.getMinutes());
- }
- tick();setInterval(tick,30000);
- function enhance(){
-   document.querySelectorAll(".card").forEach(function(card){
-     if(card.dataset.amoEnhanced==="1")return;
-     var head=card.querySelector(":scope > .section-head,:scope > .card-title,:scope > .row.between,:scope > .label");
-     if(!head)return;
-     card.dataset.amoEnhanced="1";
-     var actions=document.createElement("span");actions.className="amo-card-actions";
-     var hide=document.createElement("button");hide.type="button";hide.className="amo-card-action";hide.textContent="隐藏";hide.setAttribute("aria-label","隐藏此模块");
-     hide.addEventListener("click",function(e){e.stopPropagation();card.classList.add("amo-card-hidden")});
-     var collapse=document.createElement("button");collapse.type="button";collapse.className="amo-card-action";collapse.textContent="收起";collapse.setAttribute("aria-expanded","true");
-     collapse.addEventListener("click",function(e){
-       e.stopPropagation();var nodes=Array.prototype.slice.call(card.children).filter(function(n){return n!==head&&n!==actions});
-       var isCollapsed=card.classList.toggle("amo-card-collapsed");
-       nodes.forEach(function(n){if(n.classList.contains("section-head")||n.classList.contains("card-title"))return;n.hidden=isCollapsed});
-       collapse.textContent=isCollapsed?"展开":"收起";collapse.setAttribute("aria-expanded",String(!isCollapsed));
-     });
-     actions.appendChild(collapse);actions.appendChild(hide);head.appendChild(actions);
-   });
- }
- function adapt(){
-   var wide=window.matchMedia("(orientation: landscape) and (min-aspect-ratio: 4/3)").matches;
-   document.documentElement.classList.toggle("amo-landscape",wide);
-   document.documentElement.classList.toggle("amo-portrait",!wide);
-   document.documentElement.dataset.amoLayout=wide?"landscape":"portrait";
- }
- enhance();adapt();
- if(window.ResizeObserver){new ResizeObserver(function(){adapt();enhance()}).observe(document.documentElement)}
- window.addEventListener("resize",adapt,{passive:true});window.addEventListener("orientationchange",adapt,{passive:true});
- new MutationObserver(function(){enhance()}).observe(document.body,{subtree:true,childList:true});
+  var clock = document.getElementById("clock");
+  if (!clock) return;
+  function p(n){ return String(n).padStart(2, "0"); }
+  function tick(){
+    var d = new Date();
+    var w = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
+    clock.textContent = d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate())
+      + " " + w[d.getDay()] + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  tick();
+  setInterval(tick, 20000);
 })();
-
 </script>
 </body>
 </html>
