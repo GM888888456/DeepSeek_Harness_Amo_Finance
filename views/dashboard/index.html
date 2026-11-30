@@ -534,7 +534,6 @@
     </div>
   </header>
   <nav class="tabs" id="module-nav" aria-label="模块导航"></nav>
-  <nav class="crumbs" id="flow" aria-label="当前位置"></nav>
   <div class="sub" id="tip" style="color:var(--pink2)" role="status" aria-live="polite"></div>
   <div class="layout"><main class="main">
   <div id="stage"></div>
@@ -587,18 +586,13 @@
         activeModule = item.s; nav = [{s:item.s,c:{},t:item.t}]; cur = 0; render();
       }); top.appendChild(b);
     });
-    var f = el("flow"); clear(f);
-    nav.slice(0, cur + 1).forEach(function (n, i) {
-      var b = h("button", "crumb" + (i === cur ? " current" : ""), n.t || "—");
-      b.type = "button";
-      b.addEventListener("click", function () { if (i < cur) { cur = i; render(); } });
-      f.appendChild(b);
-    });
   }
   function push(s, c, t) { nav = nav.slice(0, cur + 1); nav.push({ s: s, c: c || {}, t: t || "" }); cur = nav.length - 1; }
   function back() { if (cur > 0) { cur -= 1; render(); } }
   function card(title, right) {
     var sec = h("section", "card");
+    title = title || "";
+    if (!title) return sec;
     var row = h("div", "row between");
     row.appendChild(h("div", "label", title));
     if (right) row.appendChild(h("div", "sub", right));
@@ -644,22 +638,10 @@
   var V = {};
 
   function searchable(c, items, placeholder, build) {
-    var input = document.createElement("input");
-    input.type = "search"; input.className = "input"; input.placeholder = placeholder;
-    input.setAttribute("aria-label", placeholder); input.style.margin = "8px 0";
     var list = h("div");
     (items || []).forEach(function (item) { list.appendChild(build(item)); });
     var empty = h("div", "sub", (items || []).length ? "没有匹配的项目" : "暂无数据"); empty.hidden = (items || []).length > 0; list.appendChild(empty);
-    input.addEventListener("input", function () {
-      var q = input.value.trim().toLocaleLowerCase(), count = 0;
-      Array.prototype.forEach.call(list.children, function (node) {
-        if (node === empty) return;
-        var show = !q || node.textContent.toLocaleLowerCase().indexOf(q) >= 0;
-        node.hidden = !show; if (show) count++;
-      });
-      empty.hidden = count !== 0;
-    });
-    c.appendChild(input); c.appendChild(list);
+    c.appendChild(list);
   }
 
   V.home = function (wrap) {
@@ -691,12 +673,11 @@
 
   V.depts = function (wrap) {
     var rows = I("departments") || [];
-    var c = card("总行架构", rows.length + " 个部门");
+    var c = card();
     searchable(c, rows, "搜索部门名称或负责人", function (d) {
       return pick(d.name, d.head + " · " + d.price + " 人", {
         onClick: function () { push("dept", { d: d }, d.name); render(); } });
     });
-    foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
   };
 
@@ -706,7 +687,6 @@
     c.appendChild(h("div", "sub", "负责人：" + d.head));
     kv(c, "职责", d.duty);
     kv(c, "KPI", d.kpi);
-    foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
   };
 
@@ -725,21 +705,18 @@
       r.appendChild(h("div", "sub", String(p.note || "").split("｜")[1] || ""));
       return r;
     });
-    foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
   }
 
   V.rates = function (wrap) {
     var c = card("利率表", "年化");
     (I("rates") || []).forEach(function (r) { kv(c, r.name, Number(r.price).toFixed(2) + "%"); });
-    foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
   };
 
   V.risk = function (wrap) {
     var c = card("风控口径");
     (I("risk") || []).forEach(function (r) { kv(c, r.name, r.note); });
-    foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
   };
 
@@ -781,7 +758,6 @@
         kv(out, "总利息", (res.plan && res.plan.interest) + " 万");
         (res.reasons || []).forEach(function (r) { out.appendChild(h("div", "sub", "· " + r)); });
       } }));
-    foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
   };
 
@@ -794,7 +770,6 @@
       kv(c, x.name, val);
       if (x.unit === "元" && x.note) c.appendChild(h("div", "sub", "　" + x.note));
     });
-    foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
   };
 
@@ -814,7 +789,6 @@
       return pick(x.name, (x.shares || 0) + " 股" + p2, {
         onClick: function () { push("stock", { x: x }, x.name); render(); } });
     });
-    foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
   };
 
@@ -833,7 +807,6 @@
       icon: "卖", onClick: async function () {
         await act({ action: "sell", code: x.code, shares: 100 }); await reload(); back();
       } }));
-    foot(c, "", [{ text: "返回", onClick: back }]);
     wrap.appendChild(c);
   };
 
