@@ -80,6 +80,11 @@ except Exception:  # pragma: no cover - 直接以脚本方式加载时
     import futures as fut  # type: ignore
 
 try:
+    from . import money as _money
+except ImportError:  # 直接按文件加载时
+    import money as _money  # type: ignore
+
+try:
     from . import idempotency as _idem
 except ImportError:  # 直接按文件加载时
     import idempotency as _idem  # type: ignore
@@ -794,6 +799,10 @@ class AmoFinancePlugin(Star):
         只记成功——失败单不锁死，补钱后还能重试。
         """
         rid = str(request_id or "").strip()
+        amount = _money.q2f(amount)          # F004：nan/inf/乱码不进账本
+        if amount is None:
+            return {"ok": False, "reason": "金额不对",
+                    "balance": round(self._ledger.balance, 2)}
         chain = Chain("finance.charge", event_id=rid, logger=logger)
         replay = self._replay_charge(rid, amount=amount, reason=reason, payee=payee)
         if replay is not None:

@@ -18,6 +18,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+try:  # 金额的十进制底座（F002/F004）
+    from . import money as _money
+except ImportError:  # 直接按文件加载时
+    import money as _money  # type: ignore
+
 # ---------------------------------------------------------------------------
 # 常量：价格与税率
 # ---------------------------------------------------------------------------
@@ -207,16 +212,19 @@ class Ledger:
 
         kind: income / expense / transfer_in / transfer_out / tax / refund
         """
-        value = round(abs(float(amount)), 2)
+        raw = _money.to_decimal(amount)
+        if raw is None:
+            return {"ok": False, "reason": "金额不对"}
+        value = float(_money.quantize(abs(raw)))
         if value <= 0:
             return {"ok": False, "reason": "金额必须大于 0"}
 
         if kind in ("income", "transfer_in", "refund", "gift_in"):
             if kind == "transfer_in":
-                self.owed_to_user = round(self.owed_to_user + value, 2)
-            self.balance = round(self.balance + value, 2)
+                self.owed_to_user = _money.add(self.owed_to_user, value)
+            self.balance = _money.add(self.balance, value)
             if kind == "income":
-                self.month_income = round(self.month_income + value, 2)
+                self.month_income = _money.add(self.month_income, value)
             return {
                 "ok": True, "kind": kind, "amount": value,
                 "balance": round(self.balance, 2),
@@ -226,9 +234,9 @@ class Ledger:
         # 支出：先看主账户，不够再看储蓄（储蓄要显式允许）
         if self.balance + 1e-9 < value:
             if from_savings and self.savings + self.balance + 1e-9 >= value:
-                short = round(value - self.balance, 2)
+                short = _money.sub(value, self.balance)
                 self.balance = 0.0
-                self.savings = round(self.savings - short, 2)
+                self.savings = _money.sub(self.savings, short)
                 return {
                     "ok": True, "kind": kind, "amount": value, "from_savings": short,
                     "balance": 0.0, "savings": round(self.savings, 2), "reason": reason,
@@ -241,9 +249,9 @@ class Ledger:
                 "short": round(value - self.balance, 2),
             }
 
-        self.balance = round(self.balance - value, 2)
+        self.balance = _money.sub(self.balance, value)
         if kind == "expense":
-            self.month_spent = round(self.month_spent + value, 2)
+            self.month_spent = _money.add(self.month_spent, value)
         return {
             "ok": True, "kind": kind, "amount": value,
             "balance": round(self.balance, 2),
@@ -253,29 +261,35 @@ class Ledger:
     def settle_month(self, gross: float, bonuses: float = 0.0) -> dict[str, Any]:
         """月结：发工资、扣税、重置月度统计。"""
         pay = payroll(gross, bonuses)
-        self.balance = round(self.balance + pay["net"], 2)
-        self.medical_account = round(
-            self.medical_account + pay["social"]["医疗"], 2
+        self.balance = _money.add(self.balance, pay["net"])
+        self.medical_account = _money.add(
+            self.medical_account, pay["social"]["医疗"]
         )
-        self.month_income = round(self.month_income + pay["net"], 2)
+        self.month_income = _money.add(self.month_income, pay["net"])
         self.month_spent = 0.0
         return pay
 
     def credit_interest(self, amount: float) -> dict[str, Any]:
         """储蓄利息入账：只进储蓄，不动余额，也不算当月收入。"""
-        value = round(max(0.0, float(amount)), 2)
+        raw = _money.to_decimal(amount)
+        value = 0.0 if raw is None else float(_money.quantize(max(raw, _money.q2(0))))
         if value <= 0:
             return {"ok": False, "reason": "利息太小"}
-        self.savings = round(self.savings + value, 2)
+        self.savings = _money.add(self.savings, value)
         return {"ok": True, "amount": value, "savings": round(self.savings, 2)}
 
     def repay_user(self, amount: float) -> dict[str, Any]:
         """还用户的钱。还不起就还一部分。"""
-        value = round(min(abs(float(amount)), self.owed_to_user, self.balance), 2)
+        raw = _money.to_decimal(amount)
+        if raw is None:
+            return {"ok": False, "reason": "金额不对"}
+        owed = _money.q2(self.owed_to_user) or _money.q2(0)
+        cash = _money.q2(self.balance) or _money.q2(0)
+        value = float(_money.quantize(min(abs(raw), owed, cash)))
         if value <= 0:
             return {"ok": False, "reason": "没有可还的金额", "owed": self.owed_to_user}
-        self.balance = round(self.balance - value, 2)
-        self.owed_to_user = round(self.owed_to_user - value, 2)
+        self.balance = _money.sub(self.balance, value)
+        self.owed_to_user = _money.sub(self.owed_to_user, value)
         return {
             "ok": True, "paid": value,
             "balance": round(self.balance, 2),
