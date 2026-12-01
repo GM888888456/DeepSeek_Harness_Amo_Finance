@@ -94,42 +94,64 @@ def city_profile(city: str) -> dict[str, Any]:
 
 
 def income_tax(taxable: float) -> float:
-    """按月度累进算个税。`taxable` 是已经扣完五险一金和起征点的部分。"""
-    if taxable <= 0:
+    """按月度累进算个税。`taxable` 是已经扣完五险一金和起征点的部分。
+
+    F002：全程十进制、按分四舍五入。以前浮点累加，卡在「半分」上的工资会
+    因为二进制表示差 1 分——这不是政策差异，只是浮点噪声。
+    """
+    zero = _money.q2(0)
+    base = _money.to_decimal(taxable)
+    if base is None or base <= zero:
         return 0.0
-    remaining = float(taxable)
-    tax = 0.0
-    lower = 0.0
+    remaining = _money.quantize(base)
+    tax = zero
+    lower = zero
     for cap, rate in TAX_BRACKETS:
-        span = min(remaining, cap - lower)
-        if span <= 0:
+        cap_value = _money.to_decimal(cap)        # inf → None，落在最后一档
+        rate_value = _money.to_decimal(rate)
+        if rate_value is None:
             break
-        tax += span * rate
+        span = remaining if cap_value is None else min(remaining, cap_value - lower)
+        if span <= zero:
+            break
+        tax += span * rate_value
         remaining -= span
-        lower = cap
-        if remaining <= 0:
+        if cap_value is not None:
+            lower = cap_value
+        if remaining <= zero:
             break
-    return round(tax, 2)
+    return float(_money.quantize(tax))
 
 
 def payroll(gross: float, bonuses: float = 0.0) -> dict[str, Any]:
-    """月薪 → 各项扣除与到手。"""
-    gross = max(0.0, float(gross))
-    base = gross  # 按全额工资缴，简化处理（真实是按上年月均）
-    social = {name: round(base * rate, 2) for name, rate in SOCIAL_RATES.items()}
-    social_total = round(sum(social.values()), 2)
-    threshold = 5000.0
-    taxable = max(0.0, gross - social_total - threshold + max(0.0, float(bonuses)))
-    tax = income_tax(taxable)
-    net = round(gross + float(bonuses) - social_total - tax, 2)
+    """月薪 → 各项扣除与到手（F002：全程十进制，按分收口）。"""
+    zero = _money.q2(0)
+    gross_value = _money.q2(gross) or zero
+    bonus_value = _money.q2(bonuses) or zero
+    if gross_value < zero:
+        gross_value = zero
+    if bonus_value < zero:
+        bonus_value = zero
+    social: dict[str, float] = {}
+    total = zero
+    for name, rate in SOCIAL_RATES.items():
+        rate_value = _money.to_decimal(rate) or zero
+        amount = _money.quantize(gross_value * rate_value)
+        social[name] = float(amount)
+        total += amount
+    taxable = gross_value - total - (_money.q2(5000) or zero) + bonus_value
+    if taxable < zero:
+        taxable = zero
+    tax = _money.q2(income_tax(float(taxable))) or zero
+    net = _money.quantize(gross_value + bonus_value - total - tax)
     return {
-        "gross": round(gross, 2),
-        "bonus": round(float(bonuses), 2),
+        "gross": float(gross_value),
+        "bonus": float(bonus_value),
         "social": social,
-        "social_total": social_total,
-        "taxable": round(taxable, 2),
-        "tax": tax,
-        "net": net,
+        "social_total": float(total),
+        "taxable": float(_money.quantize(taxable)),
+        "tax": float(tax),
+        "net": float(net),
     }
 
 
@@ -313,17 +335,25 @@ CAR_PRICE = 128000.0
 
 
 def monthly_loan(principal: float, annual_rate: float = 0.041, months: int = 360) -> float:
-    """等额本息月供。principal<=0 返回 0。"""
+    """等额本息月供。principal<=0 返回 0（F002：十进制算，按分收口）。"""
+    zero = _money.q2(0)
+    principal_value = _money.q2(principal)
+    if principal_value is None or principal_value <= zero:
+        return 0.0
     try:
-        principal = float(principal)
+        months = int(months)
     except (TypeError, ValueError):
         return 0.0
-    if principal <= 0 or months <= 0:
+    if months <= 0:
         return 0.0
-    rate = float(annual_rate) / 12.0
-    if rate <= 0:
-        return round(principal / months, 2)
-    return round(principal * rate / (1 - (1 + rate) ** (-months)), 2)
+    rate = _money.to_decimal(annual_rate)
+    if rate is None:
+        return 0.0
+    rate = rate / 12
+    if rate <= zero:
+        return float(_money.quantize(principal_value / months))
+    return float(_money.quantize(
+        principal_value * rate / (1 - (1 + rate) ** (-months))))
 
 
 def plan_assets(ledger: Ledger, city: str = "", salary: float = 0.0,
