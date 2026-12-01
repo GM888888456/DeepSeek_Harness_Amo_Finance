@@ -79,6 +79,11 @@ except Exception:  # pragma: no cover - 直接以脚本方式加载时
     import portfolio as pf  # type: ignore
     import futures as fut  # type: ignore
 
+try:
+    from . import idempotency as _idem
+except ImportError:  # 直接按文件加载时
+    import idempotency as _idem  # type: ignore
+
 try:  # 吃饭相关的表和纯函数都在 ledger 里
     from . import ledger as _ledger_mod
 except ImportError:  # 直接按文件加载时
@@ -733,75 +738,49 @@ class AmoFinancePlugin(Star):
     def recent(self, limit: int = 5) -> list[dict[str, Any]]:
         return list(self._history[-max(1, int(limit)):])
 
-    #: 记住多少次幂等号（重启后同一笔不重复扣）。够覆盖「终端重启再重试」就行。
+    #: 每个幂等桶最多记多少条（book.json 里，跟着余额一起落盘）
     CHARGE_ID_KEEP = 300
 
-    def _replay_charge(self, request_id: str, amount=None, reason=None,
-                       payee=None) -> dict[str, Any] | None:
-        """这个幂等号之前扣成功过吗？扣过就把原流水原样返回，不再动钱。
+    # ---- 幂等（F005）：扣钱 / 进账 / 转账共用一套 ----
 
-        同一个幂等号必须是**同一笔账**：金额/理由/收款方对不上，说明调用方拿错了号，
-        这时返回 ``idempotency_conflict``，绝不能把旧流水静默当成这笔的结果
+    def _replay_txn(self, bucket: str, request_id: str, amount=None,
+                    reason=None, payee=None) -> dict[str, Any] | None:
+        """这个幂等号之前成功过吗？成功过就把原结果原样返回，不再动钱。
+
+        同一个号必须是**同一笔账**：金额/理由/收款方对不上，说明调用方拿错了号，
+        这时返回 ``idempotency_conflict``，绝不能把旧结果静默当成这笔的结果
         （否则旅游那笔能和医疗扣款撞号，账就乱了）。
         """
-        if not request_id:
-            return None
-        records = self._state.get("charge_ids")
-        if not isinstance(records, dict):
-            return None
-        entry = records.get(request_id)
-        if not isinstance(entry, dict):
-            return None
-        result = dict(entry.get("result") or {})
-        if not result.get("ok"):
-            return None
+        status, payload = _idem.check(self._state, bucket, request_id,
+                                      amount=amount, reason=reason, payee=payee)
+        if status == "replay":
+            return payload
+        if status == "conflict":
+            return {
+                "ok": False, "code": "idempotency_conflict", "replayed": True,
+                "request_id": str(request_id or "").strip(),
+                "reason": str((payload or {}).get("reason") or "幂等号冲突"),
+                "balance": self._ledger.balance,
+            }
+        return None
 
-        def conflict(reason_text: str) -> dict[str, Any]:
-            return {"ok": False, "code": "idempotency_conflict", "replayed": True,
-                    "request_id": request_id, "reason": reason_text,
-                    "balance": self._ledger.balance}
+    def _remember_txn(self, bucket: str, request_id: str, result: dict[str, Any],
+                      amount=None, reason: str = "", payee: str = "") -> None:
+        """成功的写账才记账号：失败的单不锁死，补钱之后还能重试。"""
+        _idem.remember(self._state, bucket, request_id, result,
+                       amount=amount, reason=reason, payee=payee,
+                       max_items=self.CHARGE_ID_KEEP)
 
-        stored_amount = entry.get("amount")
-        if amount is not None and stored_amount is not None:
-            try:
-                if abs(round(float(stored_amount), 2) - round(float(amount), 2)) > 0.005:
-                    return conflict("同一幂等号的金额不一致（原来 %.2f，这次 %.2f）"
-                                    % (float(stored_amount), float(amount)))
-            except (TypeError, ValueError):
-                pass
-        for label, stored_key, given in (("理由", "reason", reason),
-                                         ("收款方", "payee", payee)):
-            stored_text = str(entry.get(stored_key) or "").strip()
-            given_text = str(given or "").strip()
-            if stored_text and given_text and stored_text != given_text:
-                return conflict("同一幂等号的%s不一致（原来「%s」，这次「%s」）"
-                                % (label, stored_text, given_text))
-        result["repeated"] = True
-        return result
+    # 老名字保留：charge 里的调用点不用动
+    def _replay_charge(self, request_id: str, amount=None, reason=None,
+                       payee=None) -> dict[str, Any] | None:
+        return self._replay_txn("charge_ids", request_id, amount=amount,
+                                reason=reason, payee=payee)
 
     def _remember_charge(self, request_id: str, result: dict[str, Any],
                          amount=None, reason: str = "", payee: str = "") -> None:
-        """把成功的扣款记进账本状态（跟 book.json 一起落盘）。
-
-        金额/理由/收款方一起存：下次同号重放时才知道是不是同一笔账。
-        """
-        if not request_id or not result.get("ok"):
-            return
-        records = self._state.get("charge_ids")
-        if not isinstance(records, dict):
-            records = {}
-            self._state["charge_ids"] = records
-        try:
-            stored_amount = round(float(amount), 2) if amount is not None else None
-        except (TypeError, ValueError):
-            stored_amount = None
-        records[request_id] = {"ts": _now(), "amount": stored_amount,
-                               "reason": str(reason or ""), "payee": str(payee or ""),
-                               "result": dict(result)}
-        if len(records) > self.CHARGE_ID_KEEP:
-            oldest = sorted(records, key=lambda k: float((records.get(k) or {}).get("ts") or 0))
-            for key in oldest[: max(1, len(records) - self.CHARGE_ID_KEEP)]:
-                records.pop(key, None)
+        self._remember_txn("charge_ids", request_id, result, amount=amount,
+                           reason=reason, payee=payee)
 
     def record_order(self, note: str, amount: float = 0.0) -> None:
         """兼容旧调用：账单已由 charge() 写进 history，这里不再重复记。"""
@@ -866,27 +845,43 @@ class AmoFinancePlugin(Star):
                        short=result.get("short"), balance=self._ledger.balance)
         return result
 
-    def income(self, amount: float, reason: str = "", source: str = "") -> dict[str, Any]:
+    def income(self, amount: float, reason: str = "", source: str = "",
+               request_id: str = "") -> dict[str, Any]:
+        """进账。``request_id`` 同上：同一个号只入一次，重放原样返回上次结果。"""
+        rid = str(request_id or "").strip()
+        replay = self._replay_txn("income_ids", rid, amount=amount, reason=reason)
+        if replay is not None:
+            return replay
         result = self._ledger.apply(amount, "income", reason=reason)
         if result.get("ok"):
             self._log({
                 "kind": "income", "amount": round(float(amount), 2),
                 "reason": reason, "source": source,
                 "balance": result.get("balance"),
+                "request_id": rid,
             })
+            self._remember_txn("income_ids", rid, result, amount=amount, reason=reason)
             self._save()
         return result
 
-    def transfer_in(self, amount: float, from_user: str = "") -> dict[str, Any]:
+    def transfer_in(self, amount: float, from_user: str = "",
+                    request_id: str = "") -> dict[str, Any]:
         """用户转来的钱：记成「欠着」，不算收入，不计税。"""
+        rid = str(request_id or "").strip()
+        replay = self._replay_txn("transfer_ids", rid, amount=amount,
+                                  reason="用户转账", payee=from_user)
+        if replay is not None:
+            return replay
         result = self._ledger.apply(amount, "transfer_in", reason="用户转账")
         if result.get("ok"):
             self._log({
                 "kind": "transfer_in", "amount": round(float(amount), 2),
                 "from": from_user, "balance": result.get("balance"),
-                "reason": "借款：他转给我的",
+                "reason": "借款：他转给我的", "request_id": rid,
             })
             self._note_gift(float(amount), "transfer")
+            self._remember_txn("transfer_ids", rid, result, amount=amount,
+                               reason="用户转账", payee=from_user)
             self._save()
         return result
 

@@ -1,119 +1,166 @@
 # -*- coding: utf-8 -*-
-"""外部交易的幂等层（F005，2026-12-02）。
+"""账本写操作的幂等层（F005，2026-12-02）。
 
-账本本身没有去重：同一个 `charge()` 被重放两次，就扣两次钱。
-这里只做一件事——**判断这个 txn_id 是不是已经执行过**，业务逻辑一概不碰。
+同一笔钱被重放两次 = 扣两次 / 入账两次。这里只回答一件事：**这个号做过没有**，
+怎么扣、扣多少一概不碰。
 
-用法（下一步接到 charge / income / transfer_in）：
+记录放在 book.json 的 ``state`` 里（``charge_ids`` / ``income_ids`` / ``transfer_ids``），
+和余额同一个文件、同一次 ``_save()`` 落盘。上一版想把记录放旁路文件
+（``book.json.idempotency.json``），两个文件没法一次原子写——「钱动了、号没存」
+下次就会重复扣款，所以接线前改成跟着账本走。
 
-    store = idem.load_for(book_path)
-    fresh, old = idem.claim(store, txn_id)
-    if not fresh:
-        return old                      # 重放：原样返回第一次的结果
-    result = self._ledger.apply(amount, kind, reason=reason)
-    if result.get("ok"):
-        idem.commit(store, txn_id, result)
-    else:
-        idem.release(store, txn_id)        # 失败不占位，允许重试
-    idem.save_for(book_path, store)
+用法：
 
-纯函数 + 一个原子写盘，宿主机可测。
+    status, result = run_once(self._state, "charge_ids", rid, apply_money,
+                              amount=amount, reason=reason, payee=payee)
+    status == "fresh"    → 真的执行了，result 是这次的
+    status == "replay"   → 做过，result 是第一次的结果（带 repeated=True），钱没动
+    status == "conflict" → 号相同、账不同，result["reason"] 说明差在哪，拒绝执行
+
+纯函数，宿主机上就能测。
 """
 
 from __future__ import annotations
 
-import json
-import os
 import time
 
-#: 记多久（秒）
-TTL_DAYS = 30
-#: 最多留多少条（防止无限涨）
+#: 每个桶最多记多少条（防止无限涨）
 MAX_ITEMS = 500
+#: 金额比对容差（元）
+TOLERANCE = 0.005
 
 
-def store_path(book_path: str) -> str:
-    return str(book_path or "") + ".idempotency.json"
-
-
-def load(path: str) -> dict:
+def _round(value):
+    """金额统一到分；不是数字就给 None（没给金额的参数不参与比对）。"""
     try:
-        with open(path, "r", encoding="utf-8") as handle:
-            data = json.load(handle)
-    except Exception:
+        return round(float(value), 2)
+    except (TypeError, ValueError):
+        return None
+
+
+def _text(value) -> str:
+    return str(value or "").strip()
+
+
+def bucket(state, name: str) -> dict:
+    """取出（必要时建好）一个幂等桶。"""
+    if not isinstance(state, dict):
         return {}
-    return data if isinstance(data, dict) else {}
+    row = state.get(name)
+    if not isinstance(row, dict):
+        row = {}
+        state[name] = row
+    return row
 
 
-def prune(store: dict, now=None, ttl_days: int = TTL_DAYS,
-          max_items: int = MAX_ITEMS) -> dict:
-    """丢掉过期项，并只留最近 max_items 条。"""
-    stamp = float(now if now is not None else time.time())
-    cutoff = stamp - float(ttl_days) * 86400
-    items = {
-        str(key): value for key, value in (store or {}).items()
-        if isinstance(value, dict) and float(value.get("at") or 0) >= cutoff
-    }
-    if len(items) > int(max_items):
-        kept = sorted(items.items(), key=lambda kv: float(kv[1].get("at") or 0))[-int(max_items):]
-        items = dict(kept)
-    return items
+def lookup(state, name: str, txn_id: str):
+    """只读：这条号的记录，没有就 None（不建桶）。"""
+    txn = _text(txn_id)
+    if not txn or not isinstance(state, dict):
+        return None
+    row = state.get(name)
+    if not isinstance(row, dict):
+        return None
+    record = row.get(txn)
+    return record if isinstance(record, dict) else None
 
 
-def claim(store: dict, txn_id: str, now=None):
-    """占位。return (是否第一次, 旧结果)。
+def check(state, name: str, txn_id: str, amount=None, reason=None, payee=None):
+    """判定这次调用该怎么走，返回 ``(status, payload)``。
 
-    - 没有 txn_id：不去重，返回 (True, None)，保持调用方原来的行为；
-    - 已经有这条：返回 (False, 第一次的结果)，调用方直接把旧结果当结果用。
+    - 没有幂等号：``("fresh", None)``，不去重，调用方照常执行；
+    - 号没做过：``("fresh", None)``；
+    - 做过且是同一笔账：``("replay", 第一次的结果 + repeated=True)``；
+    - 做过但不是同一笔账（金额/理由/收款方对不上）：``("conflict", {"reason", "record"})``。
     """
-    txn = str(txn_id or "").strip()
+    txn = _text(txn_id)
     if not txn:
-        return (True, None)
-    row = (store or {}).get(txn)
-    if isinstance(row, dict):
-        return (False, row.get("result"))
-    return (True, None)
+        return "fresh", None
+    record = lookup(state, name, txn)
+    if record is None:
+        return "fresh", None
+    result = record.get("result")
+    if not isinstance(result, dict) or not result.get("ok"):
+        # 失败的单不该锁死：补钱之后同一个号还要能重试
+        return "fresh", None
+    stored_amount = _round(record.get("amount"))
+    given_amount = _round(amount)
+    if stored_amount is not None and given_amount is not None:
+        if abs(stored_amount - given_amount) > TOLERANCE:
+            return "conflict", {
+                "reason": "同一幂等号的金额不一致（原来 %.2f，这次 %.2f）"
+                          % (stored_amount, given_amount),
+                "record": record,
+            }
+    for label, key, given in (("理由", "reason", reason), ("收款方", "payee", payee)):
+        stored_text = _text(record.get(key))
+        given_text = _text(given)
+        if stored_text and given_text and stored_text != given_text:
+            return "conflict", {
+                "reason": "同一幂等号的%s不一致（原来「%s」，这次「%s」）"
+                          % (label, stored_text, given_text),
+                "record": record,
+            }
+    return "replay", dict(result, repeated=True)
 
 
-def commit(store: dict, txn_id: str, result, now=None) -> bool:
-    """执行成功：记下来，之后的重复调用直接返回这个结果。"""
-    txn = str(txn_id or "").strip()
-    if not txn or not isinstance(store, dict):
+def remember(state, name: str, txn_id: str, result, amount=None,
+             reason: str = "", payee: str = "", now=None,
+             max_items: int = MAX_ITEMS) -> bool:
+    """执行成功才记：金额/理由/收款方一起存，下次同号重放才知道是不是同一笔。"""
+    txn = _text(txn_id)
+    if not txn or not isinstance(result, dict) or not result.get("ok"):
         return False
-    store[txn] = {"at": float(now if now is not None else time.time()),
-                  "result": result}
+    row = bucket(state, name)
+    row[txn] = {
+        "ts": float(now if now is not None else time.time()),
+        "amount": _round(amount),
+        "reason": _text(reason),
+        "payee": _text(payee),
+        "result": dict(result),
+    }
+    prune(state, name, max_items=max_items)
     return True
 
 
-def release(store: dict, txn_id: str) -> bool:
-    """失败/取消：把占位撤掉，允许同一个 id 重试。"""
-    txn = str(txn_id or "").strip()
-    if not txn or not isinstance(store, dict) or txn not in store:
-        return False
-    store.pop(txn, None)
-    return True
+def prune(state, name: str, max_items: int = MAX_ITEMS) -> int:
+    """只留最近的 max_items 条，返回删掉几条。"""
+    row = (state or {}).get(name) if isinstance(state, dict) else None
+    if not isinstance(row, dict) or len(row) <= int(max_items):
+        return 0
+
+    def stamp(pair) -> float:
+        value = pair[1]
+        try:
+            return float((value or {}).get("ts") or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    ordered = sorted(row.items(), key=stamp)
+    stale = [key for key, _ in ordered[: len(ordered) - int(max_items)]]
+    for key in stale:
+        row.pop(key, None)
+    return len(stale)
 
 
-def save(path: str, store: dict) -> bool:
-    try:
-        target = str(path or "")
-        os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
-        tmp = target + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as handle:
-            json.dump(store or {}, handle, ensure_ascii=False)
-        os.replace(tmp, target)
-        return True
-    except Exception:
-        return False
+def run_once(state, name: str, txn_id: str, action, amount=None,
+             reason: str = "", payee: str = "", now=None,
+             max_items: int = MAX_ITEMS):
+    """执行一次写账：重放直接返回旧结果、冲突拒绝、成功才记账号。
+
+    ``action`` 是真正动钱的那一步（``lambda: ledger.apply(...)``），
+    只有 status 为 fresh 时才会被调用。
+    """
+    status, payload = check(state, name, txn_id, amount=amount,
+                            reason=reason, payee=payee)
+    if status in ("replay", "conflict"):
+        return status, payload
+    result = action()
+    if isinstance(result, dict) and result.get("ok"):
+        remember(state, name, txn_id, result, amount=amount, reason=reason,
+                 payee=payee, now=now, max_items=max_items)
+    return "fresh", result
 
 
-def load_for(book_path: str) -> dict:
-    return load(store_path(book_path))
-
-
-def save_for(book_path: str, store: dict) -> bool:
-    return save(store_path(book_path), store)
-
-
-__all__ = ["TTL_DAYS", "MAX_ITEMS", "store_path", "load", "prune", "claim",
-           "commit", "release", "save", "load_for", "save_for"]
+__all__ = ["MAX_ITEMS", "TOLERANCE", "bucket", "lookup", "check", "remember",
+           "prune", "run_once"]
