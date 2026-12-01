@@ -16,6 +16,11 @@ from __future__ import annotations
 import math
 from typing import Any
 
+try:  # 金额底座（F002）
+    from . import money as _money
+except ImportError:  # 直接按文件加载时
+    import money as _money  # type: ignore
+
 #: 单只持仓占总资产上限（默认值；插件配置可覆盖，激进模式更高）
 MAX_WEIGHT = 0.30
 #: 默认最多同时持有几只
@@ -36,18 +41,18 @@ DEFAULT_WATCHLIST = (
 
 def fee_for(market: str, amount: float, side: str) -> float:
     """手续费。买入/卖出分别算，A 股卖出多一道印花税。"""
-    amount = max(0.0, float(amount))
+    amount = _money.safe(amount)
     if amount <= 0:
         return 0.0
     if market == "hk":
         rate = 0.001 + (0.001 if side == "sell" else 0.0)
-        return round(amount * rate, 2)
+        return _money.q2f(amount * rate)
     if market == "us":
         return 0.0
     commission = max(5.0, amount * 0.0003)
     stamp = amount * 0.0005 if side == "sell" else 0.0
     transfer = amount * 0.00001
-    return round(commission + stamp + transfer, 2)
+    return _money.q2f(commission + stamp + transfer)
 
 
 def lot_size(market: str) -> int:
@@ -62,14 +67,15 @@ def can_buy(qty: int, price: float, cash: float, market: str) -> dict[str, Any]:
         return {"ok": False, "reason": "股数不对"}
     if qty <= 0 or qty % lot_size(market) != 0:
         return {"ok": False, "reason": "A 股要按 100 股一手买"}
+    price = _money.safe_raw(price)      # nan/inf 当没有行情，不能变成 0 元买入
     if price <= 0:
         return {"ok": False, "reason": "没有行情"}
-    amount = price * qty
-    cost = amount + fee_for(market, amount, "buy")
+    amount = _money.q2f(price * qty)
+    cost = _money.q2f(amount + fee_for(market, amount, "buy"))
     if cost > cash:
-        return {"ok": False, "reason": "余额不够", "need": round(cost, 2),
-                "short": round(cost - cash, 2)}
-    return {"ok": True, "cost": round(cost, 2), "amount": round(amount, 2)}
+        return {"ok": False, "reason": "余额不够", "need": _money.q2f(cost),
+                "short": _money.q2f(cost - cash)}
+    return {"ok": True, "cost": _money.q2f(cost), "amount": _money.q2f(amount)}
 
 
 def odd_lot(qty: int, market: str) -> int:
@@ -109,33 +115,34 @@ def can_sell(qty: int, holding: int, price: float, market: str) -> dict[str, Any
                 return {"ok": False,
                         "reason": "A 股零股要一次卖完：可以整手卖，或一次卖掉含零股的 %d 股"
                                   "（其中零股 %d 股）" % (holding, held_odd)}
+    price = _money.safe_raw(price)
     if price <= 0:
         return {"ok": False, "reason": "没有行情"}
-    amount = price * qty
-    proceeds = amount - fee_for(market, amount, "sell")
-    return {"ok": True, "proceeds": round(proceeds, 2), "amount": round(amount, 2)}
+    amount = _money.q2f(price * qty)
+    proceeds = _money.q2f(amount - fee_for(market, amount, "sell"))
+    return {"ok": True, "proceeds": _money.q2f(proceeds), "amount": _money.q2f(amount)}
 
 
 def position_value(pos: dict[str, Any], fx: dict[str, float]) -> dict[str, Any]:
     """一条持仓折算成人民币：市值、成本、浮盈。"""
     qty = int(pos.get("qty") or 0)
-    price = float(pos.get("last") or 0)
-    cost = float(pos.get("cost") or 0)
+    price = _money.safe_raw(pos.get("last") or 0)
+    cost = _money.safe(pos.get("cost") or 0)
     currency = str(pos.get("currency") or "CNY")
-    rate = float(fx.get(currency, 1.0) or 1.0)
-    market_value = qty * price * rate
-    pnl = market_value - cost
-    pnl_pct = (pnl / cost * 100.0) if cost > 0 else 0.0
+    rate = _money.safe_raw(fx.get(currency, 1.0) or 1.0)
+    market_value = _money.q2f(qty * price * rate)
+    pnl = _money.q2f(market_value - cost)
+    pnl_pct = _money.q2f(pnl / cost * 100.0) if cost > 0 else 0.0
     return {
         "symbol": pos.get("symbol") or "",
         "name": pos.get("name") or "",
         "qty": qty,
         "last": price,
         "currency": currency,
-        "cost": round(cost, 2),
-        "market_value": round(market_value, 2),
-        "pnl": round(pnl, 2),
-        "pnl_pct": round(pnl_pct, 2),
+        "cost": _money.q2f(cost),
+        "market_value": _money.q2f(market_value),
+        "pnl": _money.q2f(pnl),
+        "pnl_pct": _money.q2f(pnl_pct),
         "weight": 0.0,
     }
 
@@ -154,16 +161,16 @@ def summarize(positions: dict[str, dict[str, Any]], fx: dict[str, float]) -> dic
         prev = float(pos.get("prev_close") or 0)
         last = float(pos.get("last") or 0)
         if qty > 0 and prev > 0 and last > 0:
-            rate = float(fx.get(str(pos.get("currency") or "CNY"), 1.0) or 1.0)
-            day_pnl += (last - prev) * qty * rate
+            rate = _money.safe_raw(fx.get(str(pos.get("currency") or "CNY"), 1.0) or 1.0)
+            day_pnl = _money.add(day_pnl, _money.q2f((last - prev) * qty * rate))
     return {
         "positions": sorted(rows, key=lambda r: -r["market_value"]),
         "count": len(rows),
-        "total_value": round(total_value, 2),
-        "total_cost": round(total_cost, 2),
-        "total_pnl": round(total_pnl, 2),
-        "total_pnl_pct": round(total_pnl / total_cost * 100.0, 2) if total_cost > 0 else 0.0,
-        "day_pnl": round(day_pnl, 2),
+        "total_value": _money.q2f(total_value),
+        "total_cost": _money.q2f(total_cost),
+        "total_pnl": _money.q2f(total_pnl),
+        "total_pnl_pct": _money.q2f(total_pnl / total_cost * 100.0) if total_cost > 0 else 0.0,
+        "day_pnl": _money.q2f(day_pnl),
     }
 
 

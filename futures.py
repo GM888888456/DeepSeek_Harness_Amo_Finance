@@ -9,6 +9,11 @@ from __future__ import annotations
 
 from typing import Any
 
+try:  # 金额底座（F002）
+    from . import money as _money
+except ImportError:  # 直接按文件加载时
+    import money as _money  # type: ignore
+
 #: code: (名字, 合约乘数, 保证金比例)
 INSTRUMENTS: dict[str, tuple[str, float, float]] = {
     "RB": ("螺纹钢", 10.0, 0.10),
@@ -56,14 +61,15 @@ def notional(price: float, contracts: int, code: str) -> float:
     item = spec(code)
     if not item:
         return 0.0
-    return round(max(0.0, float(price)) * max(1, int(contracts)) * item["multiplier"], 2)
+    return _money.q2f(max(0.0, _money.safe_raw(price))
+                   * max(1, int(contracts)) * item["multiplier"])
 
 
 def margin_for(price: float, contracts: int, code: str) -> float:
     item = spec(code)
     if not item:
         return 0.0
-    return round(notional(price, contracts, code) * item["margin_rate"], 2)
+    return _money.q2f(notional(price, contracts, code) * item["margin_rate"])
 
 
 def pnl_for(pos: dict[str, Any], price: float) -> float:
@@ -72,15 +78,15 @@ def pnl_for(pos: dict[str, Any], price: float) -> float:
     if not item:
         return 0.0
     try:
-        entry = float(pos.get("entry") or 0)
-        current = float(price or 0)
+        entry = _money.safe_raw(pos.get("entry") or 0)
+        current = _money.safe_raw(price or 0)
         contracts = int(pos.get("contracts") or 0)
     except (TypeError, ValueError):
         return 0.0
     if entry <= 0 or current <= 0 or contracts <= 0:
         return 0.0
     direction = 1.0 if str(pos.get("side") or "long") == "long" else -1.0
-    return round((current - entry) * direction * contracts * item["multiplier"], 2)
+    return _money.q2f((current - entry) * direction * contracts * item["multiplier"])
 
 
 def contracts_from_budget(budget: float, price: float, code: str) -> int:
@@ -105,12 +111,12 @@ def summarize(positions: dict[str, dict[str, Any]], quotes: dict[str, dict[str, 
         row["last"] = price
         row["pnl"] = pnl_for(pos, price)
         try:
-            row["pnl_pct"] = round(row["pnl"] / max(0.01, float(pos.get("margin") or 0)) * 100, 2)
+            row["pnl_pct"] = _money.q2f(row["pnl"] / max(0.01, _money.safe(pos.get("margin") or 0)) * 100)
         except Exception:
             row["pnl_pct"] = 0.0
-        margin += float(pos.get("margin") or 0)
-        pnl += row["pnl"]
+        margin = _money.add(margin, pos.get("margin") or 0)
+        pnl = _money.add(pnl, row["pnl"])
         rows.append(row)
     return {"positions": rows, "count": len(rows),
-            "margin": round(margin, 2), "pnl": round(pnl, 2),
-            "equity": round(margin + pnl, 2)}
+            "margin": _money.q2f(margin), "pnl": _money.q2f(pnl),
+            "equity": _money.q2f(margin + pnl)}

@@ -89,9 +89,18 @@ def q2f(value):
 
 
 def safe(value, default: float = 0.0) -> float:
-    """给「只是要个数字」的场合（日志/展示）：算不出来就用 default。"""
+    """金额消毒 + 收口到分：算不出来就用 default。"""
     number = q2f(value)
     return default if number is None else number
+
+
+def safe_raw(value, default: float = 0.0) -> float:
+    """只消毒、不收口：给「价格 / 汇率 / 倍率」这类不是钱的数字用。
+
+    价格不能先量化到分再乘股数：10.555 先变 10.56，100 股就多算 5 毛。
+    """
+    number = to_decimal(value)
+    return default if number is None else float(number)
 
 
 def add(left, right) -> float:
@@ -142,4 +151,4 @@ def money_text(value) -> str:
 
 
 __all__ = ["CENTS", "ROUNDING", "MAX_ABS", "to_decimal", "quantize", "q2", "q2f",
-           "safe", "add", "sub", "mul", "ratio", "money_text"]
+           "safe", "safe_raw", "add", "sub", "mul", "ratio", "money_text"]
