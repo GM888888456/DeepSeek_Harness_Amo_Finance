@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 # ---------------------------------------------------------------------------
@@ -450,6 +451,72 @@ def monthly_fixed(ledger: Ledger, prices: dict[str, float], city: str = "") -> l
         items.append({"name": "停车", "amount": 300.0, "tier": "event"})
 
     return items
+
+
+def run_fixed_expense(ledger: Ledger, items: list[dict[str, Any]], state: dict[str, Any],
+                      now, max_attempts: int = 3, retry_gap_hours: float = 6.0):
+    """逐项缴固定支出（F001，2026-12-02）。
+
+    以前的写法是「这个月交过就不再交」：只要有一项因余额不足没缴上，
+    整个月都不会再试，账上永远少几笔。现在每项单独记状态：
+    - 已缴（paid）的项绝不重复扣；
+    - 失败留 pending，隔 retry_gap_hours 再试，最多 max_attempts 次；
+    - 全部 paid 才把 state["completed"] 置 True（调用方据此写 last_fixed）。
+    返回 (paid_now, failed_now, changed)；纯函数，方便不装 astrbot 直接测。
+    """
+    stamp = now.isoformat(timespec="seconds")
+    items_state = state.setdefault("items", {})
+    paid_now: list[str] = []
+    failed_now: list[str] = []
+    changed = False
+    for item in items or []:
+        name = str((item or {}).get("name") or "").strip()
+        if not name:
+            continue
+        amount = round(float((item or {}).get("amount") or 0), 2)
+        record = items_state.get(name)
+        if not isinstance(record, dict):
+            # 金额在第一次尝试时就定下来：之后价格表再变也不改这个月的账单
+            record = {"status": "pending", "retry_count": 0, "last_try": "", "amount": amount}
+            items_state[name] = record
+            changed = True
+        if record.get("status") == "paid":
+            continue
+        record.setdefault("amount", amount)
+        if int(record.get("retry_count") or 0) >= max_attempts:
+            continue                        # 本月自动重试次数用完，仍留 pending 给面板看
+        last_try = str(record.get("last_try") or "")
+        if last_try:
+            try:
+                gap = (now - datetime.fromisoformat(last_try)).total_seconds()
+            except Exception:
+                gap = retry_gap_hours * 3600
+            if gap < retry_gap_hours * 3600:
+                continue
+        result = ledger.apply(float(record.get("amount") or 0), "expense", reason=name)
+        record["retry_count"] = int(record.get("retry_count") or 0) + 1
+        record["last_try"] = stamp
+        changed = True
+        if result.get("ok"):
+            record["status"] = "paid"
+            record["paid_at"] = stamp
+            record["balance"] = result.get("balance")
+            record.pop("short", None)
+            paid_now.append(name)
+        else:
+            record["status"] = "pending"
+            record["short"] = result.get("short")
+            failed_now.append(name)
+    completed = bool(items_state) and all(
+        isinstance(row, dict) and row.get("status") == "paid"
+        for row in items_state.values())
+    if completed and not state.get("completed"):
+        state["completed"] = True
+        state["completed_at"] = stamp
+        changed = True
+    elif not completed:
+        state["completed"] = False
+    return paid_now, failed_now, changed
 
 
 def anxiety_from(ledger: Ledger, fixed_total: float) -> float:

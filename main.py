@@ -47,6 +47,7 @@ try:
         anxiety_from,
         city_level,
         monthly_fixed,
+        run_fixed_expense,
         plan_assets,
         payroll,
         DEFAULT_PRICES,
@@ -58,6 +59,7 @@ except Exception:  # pragma: no cover - 以脚本方式加载时
         anxiety_from,
         city_level,
         monthly_fixed,
+        run_fixed_expense,
         plan_assets,
         payroll,
         DEFAULT_PRICES,
@@ -2008,27 +2010,33 @@ class AmoFinancePlugin(Star):
             actions.append("发薪")
             self._save()
 
-        # 每月 1 号交固定支出
-        if (self._bool("auto_fixed_expense", True)
-                and now.day == 1 and self._state.get("last_fixed") != month):
-            items = monthly_fixed(self._ledger, self._prices(), self._city())
-            paid, failed = [], []
-            for item in items:
-                result = self._ledger.apply(item["amount"], "expense",
-                                            reason=item["name"])
-                if result.get("ok"):
-                    paid.append(item["name"])
-                    self._log({
-                        "kind": "fixed", "amount": item["amount"],
-                        "reason": item["name"], "balance": result.get("balance"),
-                    })
-                else:
-                    failed.append(item["name"])
-                    logger.warning("[amo_fin] %s 未缴：余额不足" % item["name"])
-            self._state["last_fixed"] = month
-            self._state["last_fixed_failed"] = failed
-            actions.append("固定支出")
-            self._save()
+        # 每月固定支出：逐项缴，全部付清才算这个月完成（F001，2026-12-02）
+        if self._bool("auto_fixed_expense", True):
+            month_state = self._state.get("fixed_expense")
+            if (not isinstance(month_state, dict)
+                    or str(month_state.get("month") or "") != month):
+                month_state = {"month": month, "items": {}, "completed": False}
+                self._state["fixed_expense"] = month_state
+            if not month_state.get("completed"):
+                items = monthly_fixed(self._ledger, self._prices(), self._city())
+                paid, failed, changed = run_fixed_expense(
+                    self._ledger, items, month_state, now)
+                if changed:
+                    for name in paid:
+                        record = month_state["items"].get(name) or {}
+                        self._log({
+                            "kind": "fixed", "amount": record.get("amount"),
+                            "reason": name, "balance": record.get("balance"),
+                        })
+                    if paid:
+                        actions.append("固定支出")
+                    if failed:
+                        logger.warning("[amo_fin] 固定支出还有 %d 项没缴上：%s（本月继续重试）"
+                                       % (len(failed), "、".join(failed)))
+                    self._state["last_fixed_failed"] = list(failed)
+                    if month_state.get("completed"):
+                        self._state["last_fixed"] = month    # 兼容老字段/面板
+                    self._save()
 
         try:
             interest = self._credit_savings_interest()
