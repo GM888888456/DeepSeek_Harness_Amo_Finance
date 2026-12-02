@@ -12,6 +12,11 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+try:  # 金额底座（F002）
+    from . import money as _money
+except ImportError:  # 直接按文件加载时
+    import money as _money  # type: ignore
+
 BANK = {
     "name": "中国邮政储蓄银行",
     "short": "邮储银行",
@@ -167,23 +172,30 @@ def rates() -> Dict[str, float]:
 
 def annuity(principal: float, rate_pct: float, months: int) -> Dict[str, Any]:
     """等额本息：月供、总利息、还款表摘要。"""
-    principal = max(0.0, float(principal or 0))
-    months = max(1, int(months or 1))
-    r = float(rate_pct or 0) / 100.0 / 12.0
+    principal = max(0.0, _money.safe(principal))     # nan/inf/乱码 → 0，不写进月供
+    try:
+        months = max(1, min(600, int(months or 1)))
+    except (TypeError, ValueError):
+        months = 1
+    rate_pct = max(0.0, min(100.0, _money.safe_raw(rate_pct)))
+    r = rate_pct / 100.0 / 12.0
     if r <= 0:
         pay = principal / months
         total = principal
     else:
         f = (1 + r) ** months
         pay = principal * r * f / (f - 1)
+        # 总额按「四舍五入后的月供 × 期数」算：面板上三个数字必须自洽，
+        # 不能出现「月供 × 期数 ≠ 总额」差一两分的情况。
+        pay = float(_money.q2f(pay) or 0.0)
         total = pay * months
     return {
-        "principal": round(principal, 2),
+        "principal": _money.q2f(principal),
         "months": months,
-        "rate": round(float(rate_pct or 0), 2),
-        "monthly": round(pay, 2),
-        "interest": round(total - principal, 2),
-        "total": round(total, 2),
+        "rate": _money.q2f(rate_pct),
+        "monthly": _money.q2f(pay),
+        "interest": _money.q2f(total - principal),
+        "total": _money.q2f(total),
     }
 
 
@@ -194,8 +206,15 @@ def credit_apply(amount: float, months: int = 12, kind: str = "流动资金贷�
 
     参数都是她能看懂的：借多少、几年、负债率、抵押覆盖倍数。
     """
-    amount = float(amount or 0)
-    months = max(3, int(months or 12))
+    amount = _money.safe(amount)          # nan/乱码 → 0，后面按「金额不对」拒绝
+    if amount <= 0:
+        return {"ok": False, "verdict": "批不了（或要加条件）",
+                "reason": "金额不对", "amount": 0.0, "plan": annuity(0, 0, 12),
+                "reasons": ["金额不对"], "conditions": []}
+    try:
+        months = max(3, min(360, int(months or 12)))
+    except (TypeError, ValueError):
+        months = 12
     table = {p["name"]: p for p in CORPORATE}
     product = table.get(kind) or CORPORATE[0]
     rate = float(str(product["rate"]).replace("%", "").split()[0].replace("手续费", "").strip() or RATES["企业流贷"])
@@ -230,7 +249,7 @@ def credit_apply(amount: float, months: int = 12, kind: str = "流动资金贷�
         "ok": approved,
         "verdict": verdict,
         "product": product["name"],
-        "amount": round(amount, 2),
+        "amount": _money.q2f(amount),
         "rate": rate,
         "plan": plan,
         "reasons": reasons,

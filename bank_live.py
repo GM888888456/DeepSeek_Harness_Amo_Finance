@@ -62,6 +62,12 @@ def _event(s, kind, **detail):
 def _id(prefix):
     return "%s-%d" % (prefix, int(time.time() * 1000))
 
+try:  # 金额底座（F002）
+    from . import money as _money
+except ImportError:  # 直接按文件加载时
+    import money as _money  # type: ignore
+
+
 def open_account(data_dir: str, owner: str, kind: str = "个人结算账户") -> Dict[str, Any]:
     s = load(data_dir)
     owner = str(owner or "").strip()
@@ -75,14 +81,14 @@ def open_account(data_dir: str, owner: str, kind: str = "个人结算账户") ->
 
 def deposit(data_dir: str, owner: str, amount: float, term: str = "活期") -> Dict[str, Any]:
     s = load(data_dir)
-    amount = round(float(amount or 0), 2)
+    amount = _money.safe(amount)              # 坏金额一律当 0，不能把 nan 存进清算头寸
     if amount <= 0: return {"ok": False, "reason": "存款金额必须大于 0"}
     rate = {"活期": base.RATES["存款活期"], "一年": base.RATES["存款一年"],
             "三年": base.RATES["存款三年"], "大额存单三年": base.RATES["大额存单三年"]}.get(term, base.RATES["存款活期"])
     row = {"id": _id("DEP"), "owner": str(owner or "客户"), "principal": amount,
            "term": term, "rate": rate, "status": "active", "opened_at": _now()}
     s["deposits"].append(row)
-    s["cash"]["clearing"] = round(float(s["cash"].get("clearing") or 0) + amount, 2)
+    s["cash"]["clearing"] = _money.add(s["cash"].get("clearing") or 0, amount)
     _event(s, "deposit", id=row["id"], owner=row["owner"], amount=amount, term=term)
     save(data_dir, s)
     return {"ok": True, "deposit": dict(row)}
@@ -93,6 +99,9 @@ def apply_loan(data_dir: str, borrower: str, amount: float, months: int = 12,
                collateral_amount: float = 0.0, eligible_amount: float = 0.0,
                collateral_ref: str = "") -> Dict[str, Any]:
     s = load(data_dir)
+    amount = _money.safe(amount)
+    if amount <= 0:
+        return {"ok": False, "reason": "贷款金额必须大于 0"}
     is_group = "智脑" in str(borrower or "") or "计算" in str(borrower or "")
     if is_group:
         group_line = float(base.GROUP_CREDIT.get("line") or 0)
@@ -150,11 +159,13 @@ def disburse(data_dir: str, loan_id: str) -> Dict[str, Any]:
             collateral = loan.get("collateral") or {}
             if collateral.get("type") and collateral.get("status") != "active":
                 return {"ok": False, "reason": "应收质押尚未生效，不能放款"}
-            amount = float(loan["principal"])
-            if float(s["cash"].get("clearing") or 0) < amount:
+            amount = _money.safe(loan.get("principal"))
+            if amount <= 0:
+                return {"ok": False, "reason": "这笔贷款的金额不对"}
+            if _money.safe(s["cash"].get("clearing") or 0) < amount:
                 return {"ok": False, "reason": "清算头寸不足，暂不能放款"}
             loan["status"] = "active"; loan["disbursed_at"] = _now()
-            s["cash"]["clearing"] = round(float(s["cash"].get("clearing") or 0) - amount, 2)
+            s["cash"]["clearing"] = _money.sub(s["cash"].get("clearing") or 0, amount)
             _event(s, "loan_disbursed", loan=loan_id, amount=loan["principal"])
             save(data_dir, s); return {"ok": True, "loan": dict(loan)}
     return {"ok": False, "reason": "没有这笔贷款"}
