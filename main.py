@@ -2685,6 +2685,37 @@ class AmoFinancePlugin(Star):
             "switched": switched,
         }
 
+    #: 只接受 POST 的写接口（读接口不套守卫，避免给面板轮询加开销）
+    WRITE_PATHS = frozenset({
+        "/bank", "/salary", "/borrow", "/assets", "/charge", "/income",
+        "/food/propose", "/food/buy", "/trade",
+    })
+
+    def _web_guard(self, handler):
+        """写接口前置检查：只收 POST + 拒绝跨站来源。
+
+        这不是鉴权（AstrBot 有自己的登录态），挡的是「浏览器带着登录态被
+        <img src> / 链接预览 / 跨站表单顺手指到扣款接口」这类 CSRF。
+        """
+        async def wrapper(*args, **kwargs):
+            method, site = "", ""
+            try:
+                if web_request is not None:
+                    method = str(getattr(web_request, "method", "") or "").upper()
+                    headers = getattr(web_request, "headers", None)
+                    if headers is not None:
+                        site = str(headers.get("sec-fetch-site") or "").strip().lower()
+            except Exception:
+                method, site = "", ""
+            if method and method != "POST":
+                logger.warning("[amo_fin] 拒绝非 POST 的写操作：%s" % method)
+                return {"code": 403, "message": "写操作只接受 POST"}
+            if site == "cross-site":
+                logger.warning("[amo_fin] 拒绝跨站写操作")
+                return {"code": 403, "message": "拒绝跨站请求"}
+            return await handler(*args, **kwargs)
+        return wrapper
+
     def _register_web_apis(self) -> None:
         routes = [
             ("/status", self.api_status, ["GET"]),
@@ -2704,6 +2735,9 @@ class AmoFinancePlugin(Star):
             ("/trade", self.api_trade, ["POST"]),
         ]
         for path, handler, methods in routes:
+            if path in self.WRITE_PATHS:
+                methods = ["POST"]
+                handler = self._web_guard(handler)
             try:
                 self.context.register_web_api("/" + PLUGIN_NAME + path, handler, methods, path)
             except TypeError:
