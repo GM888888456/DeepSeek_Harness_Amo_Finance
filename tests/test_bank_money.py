@@ -93,7 +93,7 @@ class LiveBankTest(unittest.TestCase):
         self.assertEqual(float(LIVE.load(self.dir)["cash"]["clearing"]), before + 1000)
 
     def test_loan_rejects_nan(self):
-        row = LIVE.apply_loan(self.dir, "中国计算智脑集团", float("nan"))
+        row = LIVE.apply_loan(self.dir, "智慧幻方科技集团", float("nan"))
         self.assertFalse(row["ok"])
         self.assertIn("金额", str(row.get("reason") or ""))
         self.assertEqual(LIVE.load(self.dir)["loans"], [])

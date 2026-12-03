@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""我想永远陪着你-金融（Astrbot_Amo_Finance）。
+"""智慧幻方：银行（Astrbot_Amo_Finance）。
 
-给「我想永远陪着你-终端」做账本。它只做三件事：
+给「智慧幻方：终端」做账本。它只做三件事：
 
 1. **记账**：每一笔收入支出都留一条流水，余额永远等于流水之和；
 2. **算钱**：个税、五险一金、月结、固定支出（房租物业水电车险）；
@@ -2691,6 +2691,20 @@ class AmoFinancePlugin(Star):
         "/food/propose", "/food/buy", "/trade",
     })
 
+    @staticmethod
+    def _guard_has_action() -> bool:
+        """这次请求是不是带写动作（action 参数）。
+
+        面板的读请求是裸 GET，写请求才带 action；_web_guard 据此决定放不放行。
+        """
+        try:
+            q = getattr(web_request, "query", None)
+            if q:
+                return bool(str(dict(q).get("action") or "").strip())
+        except Exception:
+            pass
+        return False
+
     def _web_guard(self, handler):
         """写接口前置检查：只收 POST + 拒绝跨站来源。
 
@@ -2708,6 +2722,10 @@ class AmoFinancePlugin(Star):
             except Exception:
                 method, site = "", ""
             if method and method != "POST":
+                # Amo（2026-12-03）：GET 只读必须放行——面板读数据用的就是 GET，
+                # 之前一刀切「只收 POST」，结果 amo_fin 页面全是空的。带 action 的 GET 仍然拒绝。
+                if not self._guard_has_action():
+                    return await handler(*args, **kwargs)
                 logger.warning("[amo_fin] 拒绝非 POST 的写操作：%s" % method)
                 return {"code": 403, "message": "写操作只接受 POST"}
             if site == "cross-site":
@@ -2736,7 +2754,9 @@ class AmoFinancePlugin(Star):
         ]
         for path, handler, methods in routes:
             if path in self.WRITE_PATHS:
-                methods = ["POST"]
+                # 读写混用（声明了 GET）的接口保留 GET；守卫里只拦写动作
+                if "GET" not in methods:
+                    methods = ["POST"]
                 handler = self._web_guard(handler)
             try:
                 self.context.register_web_api("/" + PLUGIN_NAME + path, handler, methods, path)
@@ -3040,7 +3060,7 @@ class AmoFinancePlugin(Star):
             if not st.get("dividend_paid"):
                 div = 40000000.0
                 led.balance = round(led.balance + div, 2)
-                _push(div, "中国计算智脑集团 2026 年度分红（持股 35%）")
+                _push(div, "智慧幻方科技集团 2026 年度分红（持股 35%）")
                 st["dividend_paid"] = True
                 changed = True
             if changed:
@@ -3257,7 +3277,7 @@ class AmoFinancePlugin(Star):
                 debt = float(params.get("debt") or 52); cover = float(params.get("collateral") or 1.2)
             except Exception:
                 return self._json({"code": 1, "msg": "参数不对"})
-            res = live.apply_loan(data_dir, str(params.get("borrower") or "中国计算智脑集团"), amount, months,
+            res = live.apply_loan(data_dir, str(params.get("borrower") or "智慧幻方科技集团"), amount, months,
                                   str(params.get("kind") or "流动资金贷款"), debt, cover) if live else {"ok": False, "reason": "实时银行层未加载"}
             return self._json({"code": 0 if res.get("ok") else 1, "data": res})
         if action == "loan_disburse":

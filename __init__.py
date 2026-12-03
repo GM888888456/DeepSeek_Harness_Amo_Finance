@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""我想永远陪着你-金融（Astrbot_Amo_Finance）。
+"""智慧幻方：银行（Astrbot_Amo_Finance）。
 
 导入必须容错：CI 和单测环境里没有 astrbot，包初始化不能因此炸掉。
 """

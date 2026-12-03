@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""写接口守卫（CSRF）：只收 POST、拒跨站。
+"""写接口守卫（CSRF）：裸 GET 只读放行，带 action 的 GET 与跨站 POST 拒绝。
 
 需要 astrbot（容器内跑）：
     python -m pytest tests/test_web_guard.py -q
@@ -26,9 +26,10 @@ except Exception:  # pragma: no cover - 宿主机没有 astrbot
 
 
 class FakeRequest:
-    def __init__(self, method="POST", site=""):
+    def __init__(self, method="POST", site="", query=None):
         self.method = method
         self.headers = {"sec-fetch-site": site} if site else {}
+        self.query = dict(query or {})
 
     async def json(self, default=None):
         return {}
@@ -61,8 +62,15 @@ class FinanceGuardTest(unittest.TestCase):
 
         return plugin._web_guard(handler)
 
-    def test_get_is_rejected_before_the_handler_runs(self):
+    def test_plain_get_read_passes(self):
+        # 面板读数据就是裸 GET，必须放行（2026-12-03：一刀切只收 POST 会让页面全空）
         self.M.web_request = FakeRequest("GET")
+        result = asyncio.run(self._wrap()())
+        self.assertTrue(result.get("done"))
+        self.assertEqual(len(self.called), 1)
+
+    def test_get_with_action_is_rejected(self):
+        self.M.web_request = FakeRequest("GET", query={"action": "charge"})
         result = asyncio.run(self._wrap()())
         self.assertEqual(result.get("code"), 403)
         self.assertEqual(self.called, [])

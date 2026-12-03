@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#f4f4f6" />
-  <title>中国邮政储蓄银行 · 经营台</title>
+  <meta name="theme-color" content="#f2f2f7" />
+  <title>智慧幻方金融服务 · 经营台</title>
 <style>
     .list { list-style: none; margin: 0; padding: 0; }
     .list li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
@@ -33,9 +33,9 @@
 
     :root {
       color-scheme: light;
-      --bg1: #f4f4f6;
-      --bg2: #f4f4f6;
-      --card: #f4f4f6;
+      --bg1: #f2f2f7;
+      --bg2: #f2f2f7;
+      --card: #f2f2f7;
       --line: #e7e2f0;
       --text: #2c2738;
       --muted: #857d94;
@@ -439,7 +439,7 @@
     .world-overlay {
       position: fixed; inset: 0; z-index: 9999; padding: 0;
       display: flex; align-items: stretch; justify-content: center;
-      background: var(--bg, #f4f4f6);
+      background: var(--bg, #f2f2f7);
       overflow: hidden; touch-action: pan-y;
     }
     .world-overlay[hidden] { display: none; }
@@ -527,7 +527,7 @@
 <div class="wrap app">
   <header>
     <div style="display:flex;align-items:center">
-      <div class="brand" role="button" tabindex="0"><span class="dot"></span><span class="brand-name">中国邮政储蓄银行</span></div>
+      <div class="brand" role="button" tabindex="0"><span class="dot"></span><span class="brand-name">智慧幻方金融服务</span></div>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
       <div class="clock" id="clock">--</div>
@@ -572,7 +572,14 @@
   function el(id) { return document.getElementById(id); }
   function h(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
   function clear(x) { while (x.firstChild) x.removeChild(x.firstChild); }
-  function money(n) { var v = Number(n || 0); return (Math.abs(v) >= 10000) ? (v / 10000).toFixed(2) + "亿" : (Math.round(v * 10) / 10); }
+  // 金额走「万元 → 亿元」，数量走「万」，百分比原样；单位跟着一起收口，避免「15.70亿 亿元」这种叠字。
+  function money(n) { var v = Number(n || 0); return (Math.abs(v) >= 10000) ? (v / 10000).toFixed(2) : (Math.round(v * 10) / 10); }
+  function moneyText(n, unit) {
+    var v = Number(n || 0), u = String(unit || ""), big = Math.abs(v) >= 10000;
+    if (u === "%") return (Math.round(v * 10) / 10) + "%";
+    if (/元/.test(u)) return money(v) + " " + (big ? "亿元" : (u || "元"));
+    return money(v) + (big ? "万" : "") + (u ? " " + u : "");
+  }
   function yuan(n) { var v = Number(n || 0); return "¥" + (Math.round(v * 100) / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function I(id) { var s = (DATA && DATA.items || {})[id]; return s || []; }
 
@@ -646,9 +653,9 @@
 
   V.home = function (wrap) {
     var g = I("group") || [];
-    var c = card("经营总览", "中国邮政储蓄银行");
+    var c = card("经营总览", "智慧幻方金融服务");
     (DATA && DATA.bank && DATA.bank.note) && c.appendChild(h("div", "sub", DATA.bank.note));
-    g.slice(0, 4).forEach(function (x) { stat(c, x.name, money(x.price) + (x.unit === "%" ? "%" : x.unit ? " " + x.unit : ""), x.note); });
+    g.slice(0, 4).forEach(function (x) { stat(c, x.name, moneyText(x.price, x.unit), x.note); });
     wrap.appendChild(c);
 
     var c2 = card("对公与企业信贷");
@@ -659,7 +666,7 @@
     var c4 = card("她的钱与业务");
     c4.appendChild(pick("个人", "资产：存款、理财、车房", { icon: "己",
       onClick: function () { push("me", {}, "个人"); render(); } }));
-    c4.appendChild(pick("股票", "持仓与买卖（银行业务）", { icon: "股",
+    c4.appendChild(pick("股票", "持仓与买卖（金融服务）", { icon: "股",
       onClick: function () { push("stocks", {}, "股票"); render(); } }));
     wrap.appendChild(c4);
 
