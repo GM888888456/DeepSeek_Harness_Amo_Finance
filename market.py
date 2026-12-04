@@ -13,6 +13,7 @@ import os
 import time
 import urllib.request
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from typing import Any
 
 QUOTE_URL = "https://qt.gtimg.cn/q="
@@ -107,7 +108,8 @@ def trading_open(market: str, now: datetime | None = None) -> bool:
     A/H：周一至周五，上午/下午两段；美股：夏令时 21:30、冬令时 22:30 开盘。
     非交易时间一律不调接口，只读本地收盘缓存。
     """
-    now = now or datetime.now()
+    # 行情市场时间统一按北京时间计算，不依赖服务器部署在哪个时区。
+    now = now or datetime.now(ZoneInfo("Asia/Shanghai"))
     wd = now.weekday()
     hm = _minutes(now)
     market = str(market or "").lower()

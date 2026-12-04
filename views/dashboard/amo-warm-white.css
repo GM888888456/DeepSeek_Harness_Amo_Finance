@@ -1,0 +1,18 @@
+/* Amo unified warm-white skin — visual-only layer; existing controls, IDs and behavior stay intact. */
+:root{color-scheme:light!important;--bg1:#f7f5ef!important;--bg2:#f7f5ef!important;--card:#fffefa!important;--line:#e8e3d9!important;--text:#292821!important;--muted:#898579!important;--pink:#b77b63!important;--pink2:#9e6652!important;--ok:#718b72!important;--hover:#f1eee6!important;--track:#e9e5dc!important;--canvas-grid:rgba(65,60,50,.10)!important;--canvas-axis:rgba(65,60,50,.12)!important;--canvas-label:rgba(41,40,33,.68)!important;--canvas-fill:rgba(183,123,99,.16)!important}
+html,html[data-theme="dark"],body{color-scheme:light!important;background:#f7f5ef!important;color:#292821!important}
+body{background:#f7f5ef!important;color:#292821!important}
+.card,.status-item,.sheet-card,.inline-panel,.modal-card,.panel-card{background:#fffefa!important;border-color:#e8e3d9!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.card{background:#fffefa!important}
+button,.btn,.tab,input,select,textarea,.input,.toggle-switch{box-shadow:none!important}
+input,select,textarea,.input{color:#292821!important;background:#fffefa!important;border-color:#e2ddd2!important}
+.label,.hint,.sub,.muted,.clock{color:#898579!important}
+.tab.active,.tab.on,.tab[aria-selected="true"]{color:#8d5f4e!important;background:#f1eee6!important;border-color:#e8e3d9!important}
+.toggle-switch{border-color:#e2ddd2!important;background:#f1eee6!important}
+.toggle-switch .on,.toggle-switch button.on,[aria-pressed="true"]{background:#eee2d9!important;color:#805541!important}
+.track{background:#e9e5dc!important}.fill{background:linear-gradient(90deg,#bd8b73,#a97962)!important}
+.schedule li,.setting-row,.list li,.pick{border-color:#e8e3d9!important}
+.schedule li.current{background:#f4eee8!important;border-color:#e5d5ca!important}
+.section-head{background:#f4f1e9!important;border-color:#e8e3d9!important}.section-head .mark{background:#eee2d9!important;color:#8d5f4e!important}
+.toast{background:#292821!important;color:#fffefa!important}
+*{-webkit-tap-highlight-color:transparent}

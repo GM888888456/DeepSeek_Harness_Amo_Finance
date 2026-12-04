@@ -210,17 +210,17 @@ class AmoFinancePlugin(Star):
     # ------------------------------------------------------------------
 
     def _aggressive(self) -> bool:
-        return self._bool("invest_aggressive", True)
+        return self._bool("invest_aggressive", False)
 
     def _leverage(self) -> int:
         """杠杆倍数：1–50。她自己调过就用她的，否则用配置。"""
         value = self._state.get("leverage_override")
         if value is None:
-            value = self._cfg("invest_leverage", 10)
+            value = self._cfg("invest_leverage", 1)
         try:
-            value = int(float(value or 3))
+            value = int(float(value or 1))
         except Exception:
-            value = 3
+            value = 1
         return max(1, min(50, value))
 
     def set_leverage(self, times: int) -> dict[str, Any]:
@@ -236,10 +236,10 @@ class AmoFinancePlugin(Star):
 
     def _anytime(self) -> bool:
         """非交易时段也允许下单（用最新价/收盘价成交）。"""
-        return self._bool("invest_anytime", True)
+        return self._bool("invest_anytime", False)
 
     def _futures_enabled(self) -> bool:
-        return self._bool("futures_enable", True)
+        return self._bool("futures_enable", False)
 
     def _board(self):
         board = getattr(self, "_quote_board", None)
@@ -1093,11 +1093,13 @@ class AmoFinancePlugin(Star):
     async def _tick_loop(self) -> None:
         # 先等 20 秒：终端在 on_astrbot_loaded 里推人格月薪，别抢在它前面按城市平均发一遍
         await asyncio.sleep(20)
-        try:
-            await asyncio.to_thread(self._seed_invest_once)
-        except Exception as exc:
-            logger.warning("[amo_fin] 首次建仓失败: %s" % exc)
         while True:
+            try:
+                # 首次行情源可能暂时不可用；未建仓时按退避间隔重试。
+                # 也允许用户运行中重新打开 invest_enable 后自动补做首次建仓。
+                await asyncio.to_thread(self._seed_invest_once)
+            except Exception as exc:
+                logger.warning("[amo_fin] 建仓检查失败: %s" % exc)
             try:
                 await asyncio.to_thread(self.tick)
             except Exception as exc:
@@ -1446,12 +1448,14 @@ class AmoFinancePlugin(Star):
         code = market_mod.normalize(symbol)
         if not code:
             return {"ok": False, "reason": "认不出这只股票"}
+        market = market_mod.market_of(code)
+        if not self._anytime() and not market_mod.trading_open(market):
+            return {"ok": False, "reason": "当前非交易时段，已按交易时间规则暂缓买入"}
         quotes = self._board().quotes([code])
         data = quotes.get(code)
         if not data:
             return {"ok": False, "reason": "行情拿不到，先不买"}
         price = float(data["price"])
-        market = market_mod.market_of(code)
         if budget and not qty:
             qty = pf.qty_from_budget(float(budget), price, market)
         try:
@@ -1544,12 +1548,14 @@ class AmoFinancePlugin(Star):
         pos = positions.get(code) if code else None
         if not pos:
             return {"ok": False, "reason": "没有这只"}
+        market = market_mod.market_of(code)
+        if not self._anytime() and not market_mod.trading_open(market):
+            return {"ok": False, "reason": "当前非交易时段，已按交易时间规则暂缓卖出"}
         quotes = self._board().quotes([code])
         data = quotes.get(code)
         if not data:
             return {"ok": False, "reason": "行情拿不到，先不卖"}
         price = float(data["price"])
-        market = market_mod.market_of(code)
         holding = int(pos.get("qty") or 0)
         if all_out or not qty:
             qty = holding
@@ -1560,8 +1566,6 @@ class AmoFinancePlugin(Star):
         proceeds_cny = round(float(check["proceeds"]) * rate, 2)
         debt = round(float(self._state.get("margin_debt") or 0), 2)
         repay = round(min(debt, proceeds_cny), 2)
-        if repay > 0:
-            self._state["margin_debt"] = round(debt - repay, 2)
         net = round(proceeds_cny - repay, 2)
         if net > 0:
             result = self._ledger.apply(
@@ -1569,9 +1573,12 @@ class AmoFinancePlugin(Star):
                 reason="卖出 %s %d 股" % (pos.get("name") or code, int(qty)),
             )
             if not result.get("ok"):
+                # 入账失败时不能先减少保证金债务，否则会凭空抹掉负债。
                 return result
         else:
             result = {"ok": True, "balance": round(self._ledger.balance, 2)}
+        if repay > 0:
+            self._state["margin_debt"] = round(debt - repay, 2)
         qty = int(qty)
         avg_cost = float(pos.get("cost") or 0) / holding if holding else 0.0
         pos["qty"] = holding - qty
@@ -1757,37 +1764,52 @@ class AmoFinancePlugin(Star):
         if debt > 0:
             summary = self.invest_summary(refresh=True)
             equity = float(summary.get("equity") or 0)
-            # 维持保证金率：权益 ÷ 持仓市值。低于 5% 才强平。
-            # 旧算法是「权益 ≤ 借款×30%」，在 10 倍杠杆下买入那一刻就不达标
-            # （借 51 万、权益 5.7 万 → 立刻爆仓），杠杆等于没法用。
-            # 现在按维持保证金率算：10 倍杠杆时标的跌约 5% 触及（真实券商的量级），
-            # 涨的时候杠杆照样放大收益，紧迫感来自「真会被平」而不是「一买就平」。
+            # 维持保证金率随杠杆调整：100 倍杠杆的初始权益率约 1%，
+            # 不能仍用固定 5% 门槛，否则一建仓就会被立即强平。
             market_value = float(summary.get("total_value") or 0)
             ratio = (equity / market_value) if market_value > 0 else 0.0
-            if market_value > 0 and ratio <= 0.05:
+            leverage = max(1.0, float(self._leverage()))
+            maintenance_ratio = max(0.001, min(0.05, 0.5 / leverage))
+            if market_value > 0 and ratio <= maintenance_ratio:
                 for code in list(self._positions().keys()):
-                    self.invest_sell(code, all_out=True)
-                self._state["margin_debt"] = 0.0
+                    result = self.invest_sell(code, all_out=True)
+                    if result.get("ok"):
+                        closed.append(result)
+                remaining_positions = self._positions()
+                remaining_debt = round(float(self._state.get("margin_debt") or 0), 2)
+                liquidated = not remaining_positions and remaining_debt <= 0.01
                 self._log({"kind": "margin_call", "amount": equity,
-                           "reason": "杠杆爆仓：维持保证金率只剩 %.1f%%（权益 %.0f，借款 %.0f）"
-                                     % (ratio * 100.0, equity, debt),
+                           "reason": "杠杆强平：维持保证金率 %.2f%%，门槛 %.2f%%；剩余持仓 %d，剩余借款 %.2f"
+                                     % (ratio * 100.0, maintenance_ratio * 100.0,
+                                        len(remaining_positions), remaining_debt),
                            "balance": self._ledger.balance})
+                # 行情源故障或卖出入账失败时，保留未平仓头寸和剩余负债，后续周期继续检查。
+                # 即使仓位清空，未偿借款也不能被直接归零。
                 self._save()
-                closed.append({"ok": True, "margin_call": True})
+                closed.append({"ok": liquidated, "margin_call": True,
+                               "remaining_positions": len(remaining_positions),
+                               "remaining_debt": remaining_debt})
         return {"closed": closed}
 
     def _seed_invest_once(self) -> None:
-        """第一次装好：让她真的「有股票」，不是只有个空账户。
+        """首次建仓检查：行情暂时不可用时，后台退避重试，不把一次失败当永久失败。
 
-        激进模式下不再只买一手：最多挑 3 只各买一手，受单只上限和现金约束。
-        用户不用替她买；她自己开户、自己下单。
+        激进模式下最多挑 3 只各买一手，仍受单只上限和现金约束。
         """
+        if not self._bool("invest_enable", True):
+            return
         if self._state.get("invest_seeded"):
             return
         if self._positions():
             self._state["invest_seeded"] = True
             self._save()
             return
+        # QuoteBoard/行情源偶发失败不应让她永久空仓；最多每 30 分钟重试一次。
+        now_mono = time.monotonic()
+        last_attempt = float(getattr(self, "_invest_seed_attempt_mono", 0.0) or 0.0)
+        if now_mono - last_attempt < 1800:
+            return
+        self._invest_seed_attempt_mono = now_mono
         bought = 0
         target = min(3, self._max_positions())
         for code in self._watchlist():
@@ -1928,19 +1950,21 @@ class AmoFinancePlugin(Star):
                 "date": today, "open": open_value, "open_value": open_value,
             }
             self._save()
+        # 自动交易总开关必须是硬闸：关闭时只刷新行情、计算盈亏和检查保证金，
+        # 绝不因为「上头」或「亏损补仓」绕过开关。
+        if not self._bool("invest_auto_trade", True):
+            return
+
         stance = str((self.market_stance() or {}).get("stance") or "")
         try:
             total_pct = float(self.mood_signal().get("total_pnl_pct") or 0)
         except Exception:
             total_pct = 0.0
         if stance == "overconfident" or (self._aggressive() and total_pct <= -10.0):
-            # 上头 / 亏红了眼：她自己加仓（守配置上限），没人替她点按钮
+            # 激进加仓也必须受自动交易总开关约束，并继续遵守仓位/杠杆限制。
             self._leek_add_position()
 
         if self._state.get("invest_auto_date") == today:
-            return
-        # 用户定的口径：投资只提醒、不替她动手（想做她自己调 amo_invest）
-        if not self._bool("invest_auto_trade", False):
             return
         self._state["invest_auto_date"] = today
         self._save()
