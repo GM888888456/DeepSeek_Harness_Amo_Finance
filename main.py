@@ -2958,12 +2958,12 @@ class AmoFinancePlugin(Star):
         try:
             rows.append({"name": "总市值", "code": "", "price": 0,
                          "shares": 0, "value": round(float(sm.get("total_value") or 0), 2),
-                         "pnl": round(float(sm.get("pnl") or 0), 2),
+                         "pnl": round(float(sm.get("total_pnl") or 0), 2),
                          "category": "股票", "source": "bank", "summary": True})
-            _pct = sm.get("pnl_pct")
+            _pct = sm.get("total_pnl_pct")
             rows.append({"name": "浮动盈亏", "code": "", "price": 0,
-                         "shares": 0, "value": round(float(sm.get("pnl") or 0), 2),
-                         "pnl": round(float(sm.get("pnl") or 0), 2),
+                         "shares": 0, "value": round(float(sm.get("total_pnl") or 0), 2),
+                         "pnl": round(float(sm.get("total_pnl") or 0), 2),
                          "pnl_pct": _pct,
                          "category": "股票", "source": "bank", "summary": True})
             if sm.get("equity") is not None:
